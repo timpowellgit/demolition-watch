@@ -87,7 +87,7 @@ def public_index(conn: psycopg.Connection, since: str | None = None) -> list[dic
     for row in rows:
         row["url"] = f"/property/{row['id']}/{slugify(row['display_address'])}"
         row["level"] = 3 if row["approved"] else max(
-            (app["level"] for app in row["applications"]), default=1
+            (app["level"] for app in row["applications"]), default=0
         )
     return rows
 
