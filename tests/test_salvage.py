@@ -85,3 +85,24 @@ class SalvageTest(unittest.TestCase):
                                                          "https://example.org"))
         self.assertEqual([item.findtext("title") for item in feed.findall("./channel/item")],
                          ["12 EXAMPLE ST — Demolition"])
+
+    def test_scope_material_context_and_area_preserve_uncertainty(self):
+        description = "Demolish existing brick garage to construct a new house with stone siding."
+        record = salvage.public_record(permit(DESCRIPTION=description, DEMOLITION=65),
+                                       "12 EXAMPLE ST", self.today, {})
+        self.assertEqual(record["demolition_area"], 65)
+        self.assertEqual(record["scope"], "Partial or accessory structure")
+        self.assertEqual(record["existing_materials"], ["Brick / masonry"])
+        self.assertEqual(record["other_materials"], ["Stone"])
+        self.assertIsNone(salvage.area_square_metres(0))
+        self.assertEqual(salvage.demolition_scope("Demolition", "Demolition permit"), "Scope unspecified")
+
+    def test_cleared_record_has_its_own_date_and_is_not_an_issued_lead(self):
+        row = permit(_cleared=True, ISSUED_DATE="2026-03-01", COMPLETED_DATE="2026-12-04", STATUS="Closed")
+        found = salvage.recent_permits([row], self.today)
+        self.assertEqual(found[0][2].isoformat(), "2026-12-04")
+        record = salvage.public_record(*found[0], {})
+        self.assertEqual(record["stage"], "cleared")
+        self.assertEqual(record["closed"], "2026-12-04")
+        self.assertNotIn("12 EXAMPLE ST", salvage.issued_feed({"today": self.today.isoformat(), "records": [record]},
+                                                              "https://example.org"))
