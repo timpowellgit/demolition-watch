@@ -8,9 +8,8 @@
   <p class="eyebrow"><a href="/search">Address search</a> / {{ detail.property.ward_name or 'Toronto' }}</p>
   <h1>{{ detail.property.display_address }}</h1>
   <p>
-    <span class="badge l{{ detail.level }}">
-      {% if detail.approvals %}Council approval on record{% else %}{{ level_name(detail.level) }}{% endif %}
-    </span>
+    <span class="badge l{{ detail.level }}">{{ level_name(detail.level) }}</span>
+    {% if detail.approvals %}<strong class="small">Council approval on record</strong>{% endif %}
     {% if detail.level == 2 %}<strong class="small">Unverified automatic flag</strong>{% endif %}
   </p>
 </header>
