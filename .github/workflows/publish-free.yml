@@ -74,11 +74,24 @@ jobs:
       - name: Check the published snapshot
         run: |
           python - <<'PY'
-          import json, os, urllib.request
+          import json, os, time, urllib.request, urllib.error
           from pathlib import Path
           expected = json.loads(Path('dist/public/status.json').read_text())
-          with urllib.request.urlopen(os.environ['SITE_URL'] + '/public/status.json', timeout=30) as response:
-              actual = json.load(response)
-          if actual['generated_at'] != expected['generated_at']:
-              raise SystemExit('The public URL is not serving this build')
+          request = urllib.request.Request(os.environ['SITE_URL'] + '/public/status.json', headers={
+              'User-Agent': 'DemolitionWatchDeployment/1.0 (+https://github.com/timpowellgit/demolition-watch)',
+              'Cache-Control': 'no-cache',
+          })
+          deadline = time.monotonic() + 180
+          while True:
+              try:
+                  with urllib.request.urlopen(request, timeout=15) as response:
+                      actual = json.load(response)
+                  if actual['generated_at'] == expected['generated_at'] and not actual.get('preview'):
+                      print('Verified published snapshot:', actual['generated_at'])
+                      break
+              except (urllib.error.URLError, ValueError):
+                  pass
+              if time.monotonic() >= deadline:
+                  raise SystemExit('The public URL is not serving this build after three minutes')
+              time.sleep(5)
           PY
