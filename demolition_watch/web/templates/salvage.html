@@ -184,7 +184,8 @@
           {% endif %}
           <div class="salvage-actions">
             {% if record.street_view %}
-            <a class="street-view" href="{{ record.street_view }}" target="_blank" rel="noopener noreferrer">Street View ↗</a>
+            <a class="street-view" href="{{ record.street_view }}" target="_blank" rel="noopener noreferrer"
+               {% if maps_key %}data-streetview="{{ record.latitude }},{{ record.longitude }}"{% endif %}>Street View{% if not maps_key %} ↗{% endif %}</a>
             <button type="button" data-locate hidden>Show on map</button>
             {% else %}
             <a href="{{ record.maps }}" target="_blank" rel="noopener noreferrer">Find on Google Maps ↗</a>
@@ -197,6 +198,20 @@
         {% endfor %}
       </ul>
     </section>
+
+    {% if maps_key %}
+    <dialog id="streetview-dialog" class="streetview-dialog" aria-label="Street View">
+      <div class="streetview-frame">
+        <iframe id="streetview-frame" title="Street View at this address" loading="lazy"
+                referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+      </div>
+      <div class="streetview-actions">
+        <span class="small">Imagery loads from Google only when you open this panel.</span>
+        <a id="streetview-external" href="#" target="_blank" rel="noopener noreferrer">Open in Google Maps ↗</a>
+        <button type="button" class="button secondary" data-streetview-close>Close</button>
+      </div>
+    </dialog>
+    {% endif %}
 
   </div>
   <p class="small">The tracker covers recent City permit records. The cleared filter uses the City's <a href="{{ snapshot.cleared_source or 'https://open.toronto.ca/dataset/building-permits-cleared-permits/' }}">cleared permits</a> and shows its record closure date. The map uses the City’s <a href="{{ snapshot.address_source }}">municipal address points</a>. For dated overhead imagery, try the <a href="https://open.toronto.ca/gallery-item/historical-aerial-imagery-toronto/">Toronto aerial imagery map</a>.</p>
@@ -228,6 +243,7 @@
 </section>
 {% endblock %}
 {% block body_extra %}
+{% if maps_key %}<script>window.DW_MAPS_KEY = "{{ maps_key }}";</script>{% endif %}
 {% if snapshot %}
 <script src="{{ url_for('static', path='vendor/maplibre-gl.js') }}"></script>
 <script src="{{ url_for('static', path='salvage.js') }}"></script>

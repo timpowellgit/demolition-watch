@@ -83,3 +83,17 @@
 .contact-links a { font-weight: 600; }
 .contact-evidence, .contact-ask, .contact-builder { font-size: .8rem; }
 
+
+.streetview-dialog {
+  width: min(960px, 94vw); padding: 0; border: 0; border-radius: 10px;
+  background: #111; color: #f5f2ea;
+}
+.streetview-dialog::backdrop { background: rgba(0,0,0,.6); }
+.streetview-frame { aspect-ratio: 16 / 10; background: #000; }
+.streetview-frame iframe { width: 100%; height: 100%; border: 0; display: block; }
+.streetview-actions {
+  display: flex; gap: 14px; align-items: center; flex-wrap: wrap;
+  padding: 10px 14px; background: #1b1b1b;
+}
+.streetview-actions .small { margin-right: auto; color: #cfcabd; }
+.streetview-actions a { color: #f0c88a; }

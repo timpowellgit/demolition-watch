@@ -58,6 +58,10 @@ DOCUMENT_DIR = DATA_DIR / "documents"
 SNAPSHOT_DIR = DATA_DIR / "snapshots"
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 
+# Optional Google Maps key for the Street View panel. Public by design; the key
+# is restricted by referrer and API in infra/google. Empty disables the panel.
+GOOGLE_MAPS_KEY = os.environ.get("DW_GOOGLE_MAPS_KEY", "")
+
 # Contact address in the User-Agent on every automated request. Required in
 # production so the City can reach the operator.
 CONTACT = os.environ.get("DW_CONTACT", "")

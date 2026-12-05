@@ -88,3 +88,4 @@ templates.env.globals["version"] = __version__
 templates.env.globals["site_url"] = config.SITE_URL
 templates.env.globals["email_enabled"] = config.EMAIL_ENABLED
 templates.env.globals["preview"] = config.PREVIEW
+templates.env.globals["maps_key"] = config.GOOGLE_MAPS_KEY

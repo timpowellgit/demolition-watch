@@ -14,6 +14,9 @@
   const empty = document.getElementById("salvage-empty");
   const count = document.getElementById("salvage-count");
   const mapElement = document.getElementById("salvage-map");
+  const svDialog = document.getElementById("streetview-dialog");
+  const svFrame = document.getElementById("streetview-frame");
+  const svExternal = document.getElementById("streetview-external");
   const mapMessage = document.getElementById("salvage-map-message");
   const today = Date.parse(tracker.dataset.today);
   const storageKey = "demolition-watch-salvage-saved-v1";
@@ -138,6 +141,26 @@
     }
     popup.setLngLat(coordinates).setDOMContent(content).addTo(map);
   }
+
+  function openStreetView(link) {
+    if (!svDialog || !svFrame) return false;
+    const [lat, lng] = (link.dataset.streetview || "").split(",");
+    if (!lat || !lng) return false;
+    svFrame.src = "https://www.google.com/maps/embed/v1/streetview?key=" +
+      encodeURIComponent(String(window.DW_MAPS_KEY || "")) +
+      "&location=" + encodeURIComponent(lat + "," + lng) +
+      "&heading=0&pitch=0&fov=80";
+    if (svExternal) svExternal.href = link.href;
+    svDialog.showModal();
+    return true;
+  }
+
+  document.addEventListener("click", event => {
+    const link = event.target.closest("[data-streetview]");
+    if (link && openStreetView(link)) event.preventDefault();
+    if (event.target.closest("[data-streetview-close]")) svDialog?.close();
+  });
+  svDialog?.addEventListener("close", () => { if (svFrame) svFrame.src = "about:blank"; });
 
   filters.hidden = false;
   filters.addEventListener("change", applyFilters);

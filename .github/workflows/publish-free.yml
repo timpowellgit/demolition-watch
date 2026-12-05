@@ -32,6 +32,7 @@ jobs:
       SITE_URL: ${{ vars.SITE_URL }}
       DW_CONTACT: ${{ vars.DW_CONTACT }}
       DW_EMAIL_ENABLED: '0'
+      DW_GOOGLE_MAPS_KEY: ${{ secrets.DW_GOOGLE_MAPS_KEY }}
       DW_DATA_DIR: data
       SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt
       PYTHONUNBUFFERED: '1'

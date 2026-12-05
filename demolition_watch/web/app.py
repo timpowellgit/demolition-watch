@@ -72,7 +72,8 @@ def create_app() -> FastAPI:
             "img-src 'self' data: blob: https://tiles.openfreemap.org; "
             "style-src 'self' 'unsafe-inline'; script-src 'self'; "
             "connect-src 'self' https://tiles.openfreemap.org; "
-            "worker-src 'self' blob:; font-src 'self'"
+            "worker-src 'self' blob:; font-src 'self'; "
+            "frame-src https://www.google.com https://maps.google.com"
         )
         if config.SITE_URL.startswith("https://"):
             headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
