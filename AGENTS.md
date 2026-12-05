@@ -59,6 +59,15 @@ adding another.
 - **Licensing.** City data is OGL-Toronto; attribution is required. Do not
   redistribute documents whose rights are unclear.
 - **Data is not committed.** Raw downloads and database dumps live outside git.
+- **Two database roles.** Schema changes run as the owner; ingestion and the
+  app run as `demolition_watch_app`, which cannot create or drop objects. Do
+  not give the runtime role DDL rights to "make things simpler".
+- **Provenance is append-only.** `source_snapshot` and `ingestion_error`
+  reject updates and deletes. Add the same guard to any new evidence table
+  (`forbid_mutation()` exists for this) rather than editing history.
+- **Admin security fails closed.** Missing or invalid credentials, a missing
+  origin, or a non-JSON body must be rejected, never defaulted to allowed. See
+  `docs/security-baseline.md`.
 
 ## Code style
 

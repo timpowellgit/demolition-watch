@@ -59,7 +59,7 @@ def _record_snapshot(conn: psycopg.Connection, snapshot: fetch.Snapshot) -> int:
             "insert into source_snapshot "
             "(source, retrieved_at, url, sha256, byte_size, row_count, path) "
             "values (%s, %s, %s, %s, %s, %s, %s) "
-            "on conflict (source, sha256) do update set retrieved_at = excluded.retrieved_at "
+            "on conflict (source, sha256) do nothing "
             "returning id",
             (
                 snapshot.source,
@@ -70,6 +70,13 @@ def _record_snapshot(conn: psycopg.Connection, snapshot: fetch.Snapshot) -> int:
                 snapshot.row_count,
                 str(snapshot.path),
             ),
+        )
+        row = cursor.fetchone()
+        if row is not None:
+            return row[0]
+        cursor.execute(
+            "select id from source_snapshot where source = %s and sha256 = %s",
+            (snapshot.source, snapshot.sha256),
         )
         return cursor.fetchone()[0]
 
@@ -110,10 +117,14 @@ def run(
     refresh: bool = False,
     migrate: bool = True,
 ) -> list[SourceResult]:
-    conn = db.connect()
+    if migrate:
+        owner = db.connect("owner")
+        try:
+            db.migrate(owner)
+        finally:
+            owner.close()
+    conn = db.connect("app")
     try:
-        if migrate:
-            db.migrate(conn)
         results = []
         for source in sources or list(catalog.DATASET_ORDER):
             result = run_source(conn, source, refresh=refresh)

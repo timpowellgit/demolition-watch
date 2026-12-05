@@ -30,7 +30,7 @@ TABLES = (
 
 
 def command_db_init() -> int:
-    conn = db.connect()
+    conn = db.connect("owner")
     try:
         applied = db.migrate(conn)
     finally:
@@ -44,14 +44,14 @@ def command_ingest(args: argparse.Namespace) -> int:
     if args.only and args.only not in catalog.DATASETS:
         print(f"unknown source {args.only!r}; choose from {', '.join(catalog.DATASET_ORDER)}")
         return 2
-    print(f"database: {_masked_database_url()}")
+    print(f"database: {_masked_database_url(config.APP_DATABASE_URL)}")
     results = runner.run(sources, refresh=args.refresh)
     failed = [result for result in results if result.status != "succeeded"]
     return 1 if failed else 0
 
 
 def command_stats() -> int:
-    conn = db.connect()
+    conn = db.connect("app")
     try:
         with conn.cursor() as cursor:
             for table in TABLES:
@@ -71,8 +71,7 @@ def command_stats() -> int:
     return 0
 
 
-def _masked_database_url() -> str:
-    url = config.DATABASE_URL
+def _masked_database_url(url: str) -> str:
     if "@" in url and "//" in url:
         scheme, rest = url.split("//", 1)
         credentials, host = rest.split("@", 1)

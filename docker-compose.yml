@@ -10,6 +10,7 @@ services:
       - "55433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U demolition_watch -d demolition_watch"]
       interval: 5s

@@ -24,6 +24,8 @@ Supporting material:
 
 - [Data source register](docs/data-sources.md) — verified endpoints, fields,
   refresh cadence, licences and access limits.
+- [Security baseline](docs/security-baseline.md) — current controls, what is
+  still missing, and the rules for the administrative interface.
 - [Competitive landscape](docs/competitive-landscape.md) — what already exists
   in Toronto and where the real gap is.
 - [Decision record 0001](docs/decisions/0001-data-access-and-mvp-shape.md) —
@@ -111,6 +113,14 @@ Design notes:
   source is recorded in `ingestion_run` with its traceback.
 - Where the live AIC layer and the lagged development-application CSV
   disagree, the live layer wins. `status_source` records which one was used.
+- Migrations run as the schema owner; ingestion runs as a least-privilege role
+  that cannot create or drop tables. Snapshots and ingestion errors are
+  append-only, enforced by trigger. See
+  [security baseline](docs/security-baseline.md).
+
+If the database volume already exists from before the role split, recreate it
+once with `docker compose down -v && docker compose up -d`. Raw snapshots are
+kept outside the volume, so reloading is quick.
 
 ## Reproduce the numbers
 

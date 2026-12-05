@@ -11,8 +11,15 @@ from demolition_watch import config
 MIGRATIONS = pathlib.Path(__file__).resolve().parent / "migrations"
 
 
-def connect() -> psycopg.Connection:
-    return psycopg.connect(config.DATABASE_URL, autocommit=False)
+def connect(role: str = "owner") -> psycopg.Connection:
+    """Open a connection as the schema owner or the least-privilege app role."""
+    if role == "owner":
+        url = config.DATABASE_URL
+    elif role == "app":
+        url = config.APP_DATABASE_URL or config.DATABASE_URL
+    else:
+        raise ValueError(f"unknown role {role!r}")
+    return psycopg.connect(url, autocommit=False)
 
 
 def applied_versions(conn: psycopg.Connection) -> set[int]:
