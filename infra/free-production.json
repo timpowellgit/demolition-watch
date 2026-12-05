@@ -1,0 +1,27 @@
+{
+  "cloudflare": {
+    "account_id": "3ab255f27a8d6e9d4ef9fa11818da326",
+    "worker_name": "demolition-watch",
+    "site_url": "https://demolition-watch.common-record.workers.dev"
+  },
+  "neon": {
+    "project_id": "odd-butterfly-37284118",
+    "organization_id": "org-square-surf-19471265",
+    "branch_id": "br-raspy-feather-bels639b",
+    "endpoint_id": "ep-small-resonance-betiyhsu",
+    "database": "demolition_watch",
+    "migration_role": "dw_migrations",
+    "runtime_role": "demolition_watch_app",
+    "compute_units": 0.25,
+    "region": "aws-us-east-2",
+    "postgres_version": 17
+  },
+  "github": {
+    "repository": "timpowellgit/demolition-watch",
+    "environment": "free-production"
+  },
+  "onepassword": {
+    "infra_vault": "DemolitionWatchInfra",
+    "deploy_vault": "DemolitionWatchDeploy"
+  }
+}
