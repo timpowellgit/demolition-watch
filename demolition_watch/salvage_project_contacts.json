@@ -56,5 +56,37 @@
       "26 278600 DEM": "16 NIPIGON AVE"
     },
     "type": "named"
+  },
+  {
+    "project": "344 Pleasant Avenue multiplex",
+    "type": "named",
+    "role": "Property owner / multiplex developer office",
+    "business": "TVM Plex Inc.",
+    "phone": "+1-416-256-4394",
+    "website": "https://www.tvm.ca/contact",
+    "evidence": "https://www.tvm.ca/residential/cities/toronto",
+    "address_evidence": "https://open.toronto.ca/dataset/building-permits-active-permits/",
+    "evidence_label": "TVM residential index · 344 Pleasant",
+    "evidence_date": "2026-12-05",
+    "verified": "2026-12-05",
+    "permits": {
+      "26 235845 DEM": "344 PLEASANT AVE"
+    }
+  },
+  {
+    "project": "382 Drewry Avenue multiplex",
+    "type": "named",
+    "role": "Property owner / multiplex developer office",
+    "business": "TVM Plex Inc.",
+    "phone": "+1-416-256-4394",
+    "website": "https://www.tvm.ca/contact",
+    "evidence": "https://www.tvm.ca/residential/cities/toronto",
+    "address_evidence": "https://open.toronto.ca/dataset/building-permits-active-permits/",
+    "evidence_label": "TVM residential index · 382 Drewry",
+    "evidence_date": "2026-12-05",
+    "verified": "2026-12-05",
+    "permits": {
+      "26 229222 DEM": "382 DREWRY AVE"
+    }
   }
 ]
