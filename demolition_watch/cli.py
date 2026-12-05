@@ -12,6 +12,7 @@ import argparse
 import sys
 
 from demolition_watch import config, db
+from demolition_watch.detection import engine
 from demolition_watch.ingest import runner
 from demolition_watch.sources import catalog
 
@@ -71,6 +72,40 @@ def command_stats() -> int:
     return 0
 
 
+def command_assess(args: argparse.Namespace) -> int:
+    owner = db.connect("owner")
+    try:
+        db.migrate(owner)
+    finally:
+        owner.close()
+    conn = db.connect("app")
+    try:
+        result = engine.assess(conn, limit=args.limit)
+    finally:
+        conn.close()
+    print(f"applications assessed: {result['applications']}")
+    print(f"assessments written:   {result['written']}")
+    print(f"superseded:            {result['superseded']}")
+    print(f"by evidence level:     {result['by_level']}")
+    return 0
+
+
+def command_candidates(args: argparse.Namespace) -> int:
+    conn = db.connect("app")
+    try:
+        rows = engine.candidate_queue(conn, limit=args.limit, min_level=args.min_level)
+    finally:
+        conn.close()
+    for row in rows:
+        print(
+            f"L{row['evidence_level']}  {row['address'] or '?':<34} "
+            f"{row['application_number']:<22} {row['submitted_at'] or ''}"
+        )
+        print(f"     {row['reason']}")
+    print(f"\n{len(rows)} candidates")
+    return 0
+
+
 def _masked_database_url(url: str) -> str:
     if "@" in url and "//" in url:
         scheme, rest = url.split("//", 1)
@@ -91,6 +126,13 @@ def main(argv: list[str] | None = None) -> int:
     ingest_parser.add_argument("--refresh", action="store_true", help="download again")
     ingest_parser.add_argument("--only", help="ingest a single source")
 
+    assess_parser = subparsers.add_parser("assess", help="recompute candidate assessments")
+    assess_parser.add_argument("--limit", type=int, help="only the first N applications")
+
+    candidates_parser = subparsers.add_parser("candidates", help="ranked review queue")
+    candidates_parser.add_argument("--limit", type=int, default=25)
+    candidates_parser.add_argument("--min-level", type=int, default=2, choices=(1, 2, 3))
+
     subparsers.add_parser("stats", help="row counts and recent runs")
 
     args = parser.parse_args(argv)
@@ -98,6 +140,10 @@ def main(argv: list[str] | None = None) -> int:
         return command_db_init() if args.action == "init" else command_stats()
     if args.command == "ingest":
         return command_ingest(args)
+    if args.command == "assess":
+        return command_assess(args)
+    if args.command == "candidates":
+        return command_candidates(args)
     return command_stats()
 
 

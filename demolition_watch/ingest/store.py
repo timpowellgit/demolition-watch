@@ -77,6 +77,14 @@ def normalise_application_number(value: object) -> str | None:
     return re.sub(r"\s+", "", text).upper()
 
 
+def application_code(application_number: str | None) -> str | None:
+    """The type code embedded in an application number, e.g. OZ, SA, CD."""
+    if not application_number:
+        return None
+    match = re.search(r"([A-Z]+)$", application_number)
+    return match.group(1) if match else None
+
+
 def record_hash(*parts: object) -> str:
     payload = json.dumps([clean(part) for part in parts], sort_keys=False)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
@@ -93,6 +101,10 @@ class PropertyStore:
     def __init__(self, conn: psycopg.Connection) -> None:
         self.conn = conn
         self._by_text: dict[str, list[int]] = {}
+
+    def reset_cache(self) -> None:
+        """Forget cached address resolutions after a savepoint rollback."""
+        self._by_text.clear()
 
     def resolve(
         self,
@@ -204,18 +216,23 @@ class PropertyStore:
         property_ids: list[int],
         *,
         source: str,
-    ) -> None:
+    ) -> list[int]:
+        """Link properties to an entity; return the ids that were new."""
         if not property_ids:
-            return
+            return []
         with self.conn.cursor() as cursor:
             cursor.executemany(
                 "insert into property_link "
                 "(entity_type, entity_id, property_id, is_primary, source) "
                 "values (%s, %s, %s, %s, %s) "
                 "on conflict (entity_type, entity_id, property_id) do update "
-                "set is_primary = property_link.is_primary or excluded.is_primary",
+                "set is_primary = property_link.is_primary or excluded.is_primary "
+                "returning property_id, (xmax = 0) as inserted",
                 [
                     (entity_type, entity_id, property_id, index == 0, source)
                     for index, property_id in enumerate(property_ids)
                 ],
+                returning=True,
             )
+            rows = cursor.fetchall() or []
+        return [row[0] for row in rows if row[1]]

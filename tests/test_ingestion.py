@@ -178,6 +178,83 @@ class IngestionTest(unittest.TestCase):
         self.assertEqual(source, "aic+csv")
         self.assertEqual(status_source, "aic")
 
+    def _new_run(self) -> int:
+        with self.conn.cursor() as cursor:
+            cursor.execute(
+                "insert into ingestion_run (source) values ('test') returning id"
+            )
+            return cursor.fetchone()[0]
+
+    def test_status_change_emits_one_event_with_both_values(self):
+        number = "TEST 0005 STE 01 OZ"
+        first_run = self._new_run()
+        loaders.load_aic(
+            self.conn,
+            [self._aic_row(APPLICATION_NUMBER=number, STATUS_DESC="Application Received")],
+            first_run,
+        )
+        second_run = self._new_run()
+        loaders.load_aic(
+            self.conn,
+            [self._aic_row(APPLICATION_NUMBER=number, STATUS_DESC="Under Review")],
+            second_run,
+        )
+        with self.conn.cursor() as cursor:
+            cursor.execute(
+                "select e.event_type, e.old_value, e.new_value "
+                "from application_event e "
+                "join application a on a.id = e.application_id "
+                "where a.application_number = 'TEST0005STE01OZ' "
+                "and e.event_type = 'status_changed'"
+            )
+            rows = cursor.fetchall()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0][1], "Application Received")
+        self.assertEqual(rows[0][2], "Under Review")
+
+    def test_repeating_the_same_row_emits_no_new_event(self):
+        number = "TEST 0006 STE 01 OZ"
+        row = self._aic_row(APPLICATION_NUMBER=number, STATUS_DESC="Under Review")
+        loaders.load_aic(self.conn, [row], self._new_run())
+        loaders.load_aic(self.conn, [row], self._new_run())
+        count = self._count(
+            "select count(*) from application_event e "
+            "join application a on a.id = e.application_id "
+            "where a.application_number = 'TEST0006STE01OZ' "
+            "and e.event_type = 'status_changed'"
+        )
+        self.assertEqual(count, 0)
+        seen = self._count(
+            "select count(*) from application_event e "
+            "join application a on a.id = e.application_id "
+            "where a.application_number = 'TEST0006STE01OZ' "
+            "and e.event_type = 'application_first_seen'"
+        )
+        self.assertEqual(seen, 1)
+
+    def test_a_row_that_fails_mid_write_does_not_poison_the_run(self):
+        good = self._aic_row(APPLICATION_NUMBER="TEST 0007 STE 01 OZ")
+        # 23 digits overflows bigint, so this fails after the savepoint opens.
+        bad = self._aic_row(
+            APPLICATION_NUMBER="TEST 0008 STE 01 OZ", FOLDERRSN="9" * 23
+        )
+        written = loaders.load_aic(self.conn, [bad, good], self.run_id)
+        self.assertEqual(written, 1)
+        self.assertEqual(
+            self._count(
+                "select count(*) from application "
+                "where application_number = 'TEST0007STE01OZ'"
+            ),
+            1,
+        )
+        self.assertEqual(
+            self._count(
+                "select count(*) from ingestion_error where run_id = %s",
+                (self.run_id,),
+            ),
+            1,
+        )
+
     def test_rentsafe_units_and_linkage(self):
         loaders.load_rentsafe(
             self.conn,
