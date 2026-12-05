@@ -25,9 +25,12 @@ LEVEL_SHORT = {
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 
-def slugify(value: str) -> str:
+def slugify(value: str, max_length: int = 80) -> str:
     text = re.sub(r"[^a-z0-9]+", "-", (value or "").lower()).strip("-")
-    return text or "property"
+    if len(text) > max_length:
+        cut = text[:max_length].rsplit("-", 1)[0]
+        text = cut or text[:max_length]
+    return text.rstrip("-") or "property"
 
 
 def format_date(value) -> str:

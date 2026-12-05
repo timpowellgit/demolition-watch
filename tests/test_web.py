@@ -58,6 +58,13 @@ class SiteShellTest(unittest.TestCase):
         self.assertIn("Limitations", response.text)
         self.assertIn("Privacy", response.text)
 
+    def test_slugs_are_capped_for_long_multi_address_records(self):
+        from demolition_watch.web.templating import slugify
+        value = "0 MAIN STREET " * 40
+        slug = slugify(value)
+        self.assertLessEqual(len(slug), 80)
+        self.assertFalse(slug.endswith("-"))
+
     def test_unknown_property_is_404(self):
         response = self.client.get("/property/99999999/nope")
         self.assertEqual(response.status_code, 404)
