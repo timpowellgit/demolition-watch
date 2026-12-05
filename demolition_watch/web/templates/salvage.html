@@ -103,7 +103,7 @@
           <div class="salvage-referral">
             <p><strong>{{ contact.business }}</strong> · {{ contact.role }}</p>
             <p><a href="tel:{{ contact.phone }}">{{ contact.phone }}</a> · <a href="mailto:{{ contact.email }}">{{ contact.email }}</a> · <a href="{{ contact.website }}">Business website ↗</a></p>
-            <p>Ask for the demolition contractor. <a href="{{ contact.evidence }}">{{ contact.evidence_label }}</a> · <a href="{{ contact.address_evidence }}">Addresses in the project</a> · Checked {{ contact.verified|date }}</p>
+            <p>Ask for the demolition contractor. <a href="{{ contact.evidence }}">{{ contact.evidence_label }}</a>{% if contact.address_evidence %} · <a href="{{ contact.address_evidence }}">Addresses in the project</a>{% endif %} · Checked {{ contact.verified|date }}</p>
           </div>
           {% endif %}
           <dl class="salvage-fields">
@@ -155,9 +155,9 @@
 <section class="salvage-contact card" id="find-contact" aria-labelledby="contact-heading">
   <h2 id="contact-heading">Find the person to call</h2>
   <ol>
-    <li><strong>Start with the site notice.</strong> For covered house demolitions, the street-facing Toronto notice shows the builder and a project contact. Ask who is handling demolition and who can approve salvage. <a href="https://www.toronto.ca/services-payments/building-construction/building-permit/forms-documents-additional-resources/complain-about-construction-issues/residential-infill-construction/residential-infill-public-notice/">Toronto’s notice guide</a>.</li>
-    <li><strong>Resolve a numbered company.</strong> Search the full name, including “Ontario Inc.”, in the <a href="https://www.ontario.ca/page/ontario-business-registry">Ontario Business Registry</a> or the <a href="https://obd.hcraontario.ca/">Ontario Builder Directory</a>. If you find a trading name, use the company’s published main number or inquiry form. A permit number, corporation number, and federal Business Number have different search tools.</li>
-    <li><strong>Check related job records.</strong> A replacement-building permit can give you another company lead. For a City job, search the address or project name in <a href="https://www.toronto.ca/business-economy/doing-business-with-the-city/searching-bidding-on-city-contracts/toronto-bids-portal/">Toronto Bids</a>. Ask the identified firm for the demolition contractor.</li>
+    <li><strong>Start with the site notice.</strong> For covered house demolitions, the street-facing Toronto notice shows the builder and a project contact. Toronto calls for it to be posted at least five business days ahead of demolition. Ask who is handling demolition and who can approve salvage. <a href="https://www.toronto.ca/services-payments/building-construction/building-permit/forms-documents-additional-resources/complain-about-construction-issues/residential-infill-construction/residential-infill-public-notice/">Toronto’s notice guide</a>.</li>
+    <li><strong>Resolve a numbered company.</strong> Search the full name, including “Ontario Inc.”, in the <a href="https://www.ontario.ca/page/ontario-business-registry">Ontario Business Registry</a> or the <a href="https://obd.hcraontario.ca/">Ontario Builder Directory</a>. For an actual nine-digit federal Business Number, try the <a href="https://clearances.wsib.ca/Clearances/eclearance/start?lang=en">WSIB clearance lookup</a> to find the business name. Once you have a name, use the company’s published main number or inquiry form.</li>
+    <li><strong>Check related job records.</strong> Look for the developer or project office in an address-matched planning record. For a City job, search the address or project name in <a href="https://www.toronto.ca/business-economy/doing-business-with-the-city/searching-bidding-on-city-contracts/toronto-bids-portal/">Toronto Bids</a>. Once you know the demolition firm's name, the <a href="https://oadc.ca/oadc-members/area-serviced/local-506-toronto/">industry directory</a> may have its business website.</li>
   </ol>
   <p>Have the site address and permit number ready. Ask who can arrange a pickup, what is actually coming out, and the deadline.</p>
 </section>
