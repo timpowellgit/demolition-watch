@@ -15,6 +15,7 @@ resource "google_project_service" "maps" {
 # The key ships in the static site. Referrer and API restrictions limit it to
 # the site's origins and the free Embed API.
 resource "google_apikeys_key" "maps" {
+  provider     = google.key_management
   project      = var.project_id
   name         = "demolition-watch-maps"
   display_name = "Demolition Watch maps"
