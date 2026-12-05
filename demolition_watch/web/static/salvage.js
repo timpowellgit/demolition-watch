@@ -160,11 +160,12 @@
   }
 
   function openStreetView(link) {
-    if (!svDialog || !svFrame) return false;
+    const mapsKey = svDialog?.dataset.mapsKey;
+    if (!mapsKey || !svFrame) return false;
     const [lat, lng] = (link.dataset.streetview || "").split(",");
     if (!lat || !lng) return false;
     svFrame.src = "https://www.google.com/maps/embed/v1/streetview?key=" +
-      encodeURIComponent(String(window.DW_MAPS_KEY || "")) +
+      encodeURIComponent(mapsKey) +
       "&location=" + encodeURIComponent(lat + "," + lng) +
       "&heading=0&pitch=0&fov=80";
     if (svExternal) svExternal.href = link.href;

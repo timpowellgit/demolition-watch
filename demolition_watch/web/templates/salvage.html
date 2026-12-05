@@ -220,10 +220,10 @@
     </section>
 
     {% if maps_key %}
-    <dialog id="streetview-dialog" class="streetview-dialog" aria-label="Street View">
+    <dialog id="streetview-dialog" class="streetview-dialog" aria-label="Street View" data-maps-key="{{ maps_key }}">
       <div class="streetview-frame">
         <iframe id="streetview-frame" title="Street View at this address" loading="lazy"
-                referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+                referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
       </div>
       <div class="streetview-actions">
         <span class="small">Imagery loads from Google only when you open this panel.</span>
@@ -263,7 +263,6 @@
 </section>
 {% endblock %}
 {% block body_extra %}
-{% if maps_key %}<script>window.DW_MAPS_KEY = "{{ maps_key }}";</script>{% endif %}
 {% if snapshot %}
 <script src="{{ url_for('static', path='vendor/maplibre-gl.js') }}"></script>
 <script src="{{ url_for('static', path='salvage.js') }}"></script>
