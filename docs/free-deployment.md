@@ -182,6 +182,18 @@ assesses, exports, verifies free asset limits, deploys and checks that the live
 snapshot matches the build. A failed refresh/export does not deploy over the
 last good public release. Keep GitHub failed-workflow notifications enabled.
 
+Every run downloads the sources again. `--reuse-unchanged` avoids reprocessing
+identical bytes only when the latest completed import succeeded without row
+errors, the snapshot is still the newest committed version, and the loader and
+schema fingerprint matches. Loader/schema edits force a full import. Omit that
+flag to force reprocessing manually. The initial pre-fingerprint imports are
+recognized only for their exact original loader/schema version; the copied
+seed was checked to have zero ingestion errors. New seeds require a full import.
+Property pages are fetched in batches of 500 so network round trips do not
+grow with every individual page. A run has a three-hour ceiling for changed
+datasets; measure actual compute use rather than treating that ceiling as the
+expected duration.
+
 The workflow loads the runtime database URI and Cloudflare deployment token
 from personal 1Password at execution time. The scheduled run is at 05:23 UTC daily. GitHub schedules are best-effort and
 can be delayed; public-repository schedules can be disabled after inactivity.

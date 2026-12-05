@@ -57,7 +57,7 @@ class ExportTest(unittest.TestCase):
              mock.patch.object(export.queries, 'recent_candidates', return_value=[]), \
              mock.patch.object(export.queries, 'years_with_data', return_value=[2026]), \
              mock.patch.object(export.queries, 'dashboard', return_value={"totals": counts, "years": [], "wards": []}), \
-             mock.patch.object(export.queries, 'property_detail', return_value=detail), \
+             mock.patch.object(export.queries, 'property_details', return_value={1: detail}), \
              mock.patch.object(export.notify_service, 'recent_feed', return_value=[]), \
              mock.patch.object(config, 'SITE_URL', 'https://watch.example'), \
              mock.patch.object(config, 'EMAIL_ENABLED', True):

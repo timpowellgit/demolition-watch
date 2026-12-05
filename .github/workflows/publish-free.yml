@@ -24,7 +24,7 @@ jobs:
     # Enable after the separate free project and scoped credentials are configured.
     if: vars.FREE_RELEASE_ENABLED == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 180
     environment: free-production
     env:
       DATABASE_URL: ''
@@ -62,7 +62,7 @@ jobs:
               raise SystemExit('SITE_URL must be the final HTTPS origin')
           PY
       - name: Refresh all public sources
-        run: python -m demolition_watch ingest --refresh
+        run: python -m demolition_watch ingest --refresh --reuse-unchanged
       - name: Assess automatically
         run: python -m demolition_watch assess
       - name: Export public assets and enforce free limits

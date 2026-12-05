@@ -56,7 +56,7 @@ def seed_public(source_uri: str, destination: psycopg.Connection) -> dict:
                 if table == 'source_snapshot' and column == 'path':
                     selections.append(sql.SQL("'local-snapshot:' || sha256 as path"))
                 elif table == 'ingestion_run' and column == 'detail':
-                    selections.append(sql.SQL('null::text as detail'))
+                    selections.append(sql.SQL("'Public seed; full import required before reuse'::text as detail"))
                 else:
                     selections.append(sql.Identifier(column))
             condition = sql.SQL(' where evidence_level < 3') if table == 'candidate_assessment' else sql.SQL('')

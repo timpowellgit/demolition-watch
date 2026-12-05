@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import dataclasses
+import hashlib
+import json
+import pathlib
 import traceback
 
 import psycopg
@@ -10,6 +13,42 @@ import psycopg
 from demolition_watch import db
 from demolition_watch.ingest import loaders
 from demolition_watch.sources import catalog, fetch
+
+# Compatibility with the initial, pre-fingerprint imports and the verified
+# public-only seed (zero ingestion errors). Any loader/schema edit invalidates it.
+INITIAL_LOADER_FINGERPRINT = 'ac638620d7c0a7c0283a13adb1d481d6c5b280caa8d54abf8f16979047363c8c'
+
+
+def loader_fingerprint() -> str:
+    root = pathlib.Path(__file__).resolve().parent.parent
+    paths = [root / name for name in ('addresses.py', 'ingest/loaders.py',
+             'ingest/store.py', 'ingest/events.py')] + sorted((root / 'migrations').glob('*.sql'))
+    digest = hashlib.sha256()
+    for path in paths:
+        digest.update(str(path.relative_to(root)).encode())
+        digest.update(path.read_bytes())
+    return digest.hexdigest()
+
+
+def reusable_import(conn: psycopg.Connection, source: str, snapshot_id: int,
+                    fingerprint: str) -> bool:
+    """Reuse only the latest completed, error-free import of these exact bytes."""
+    with conn.cursor() as cursor:
+        cursor.execute(
+            "select r.status, r.snapshot_id, r.detail, "
+            "exists(select 1 from ingestion_error e where e.run_id=r.id), "
+            "(select max(id) from source_snapshot where source=%s) "
+            "from ingestion_run r where r.source=%s and r.finished_at is not null "
+            "order by r.id desc limit 1", (source, source))
+        row = cursor.fetchone()
+    if not row or row[0] != 'succeeded' or row[1] != snapshot_id or row[3] or row[4] != snapshot_id:
+        return False
+    if row[2] is None:
+        return fingerprint == INITIAL_LOADER_FINGERPRINT
+    try:
+        return json.loads(row[2]).get('loader_fingerprint') == fingerprint
+    except (ValueError, AttributeError):
+        return False
 
 
 @dataclasses.dataclass
@@ -81,13 +120,16 @@ def _record_snapshot(conn: psycopg.Connection, snapshot: fetch.Snapshot) -> int:
         return cursor.fetchone()[0]
 
 
-def run_source(conn: psycopg.Connection, source: str, *, refresh: bool) -> SourceResult:
+def run_source(conn: psycopg.Connection, source: str, *, refresh: bool,
+               reuse_unchanged: bool = False) -> SourceResult:
     run_id = _start_run(conn, source, catalog.DATASETS[source].url)
     try:
         snapshot = fetch.acquire(source, refresh)
         rows = fetch.read_snapshot(snapshot)
         snapshot_id = _record_snapshot(conn, snapshot)
-        written = loaders.LOADERS[source](conn, rows, run_id)
+        fingerprint = loader_fingerprint()
+        reused = reuse_unchanged and reusable_import(conn, source, snapshot_id, fingerprint)
+        written = 0 if reused else loaders.LOADERS[source](conn, rows, run_id)
         conn.commit()
         _finish_run(
             conn,
@@ -96,6 +138,7 @@ def run_source(conn: psycopg.Connection, source: str, *, refresh: bool) -> Sourc
             rows_read=len(rows),
             rows_written=written,
             snapshot_id=snapshot_id,
+            detail=json.dumps({'loader_fingerprint': fingerprint, 'reused_unchanged': reused}),
         )
         return SourceResult(
             source=source,
@@ -115,12 +158,13 @@ def run(
     sources: list[str] | None = None,
     *,
     refresh: bool = False,
+    reuse_unchanged: bool = False,
 ) -> list[SourceResult]:
     conn = db.connect("app")
     try:
         results = []
         for source in sources or list(catalog.DATASET_ORDER):
-            result = run_source(conn, source, refresh=refresh)
+            result = run_source(conn, source, refresh=refresh, reuse_unchanged=reuse_unchanged)
             results.append(result)
             summary = (
                 f"{result.status:<9} {source:<28} "

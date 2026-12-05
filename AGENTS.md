@@ -12,7 +12,9 @@ see `docs/decisions/0001-data-access-and-mvp-shape.md`.
 
 Milestones 1–7 are implemented in `demolition_watch/`: ingestion, change
 detection, detection engine, public site, review interface, notifications and
-printable notices. Milestone 8 (deployment) is prepared but not deployed.
+printable notices. The first public static release is deployed; the optional
+VPS deployment remains prepared locally. Check docs/free-deployment.md for the
+hosted publication status and its current limitations.
 Do not write more research or planning documents unless a finding changes a
 decision.
 
