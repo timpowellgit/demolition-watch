@@ -147,7 +147,7 @@
       " Refresh is overdue. Check the City permit lookup for the latest status.";
   }
   const linkedLead = records.get(window.location.hash.slice("#lead-".length));
-  if (linkedLead?.age >= Number(days.value)) days.value = "90";
+  if (linkedLead?.age >= Number(days.value)) days.value = "365";
   if (linkedLead?.stage === "cleared") stage.value = "cleared";
   applyFilters();
 

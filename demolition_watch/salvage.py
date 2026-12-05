@@ -29,7 +29,7 @@ PERMIT_LOOKUP = (
     "https://www.toronto.ca/services-payments/building-construction/building-permit/"
     "after-you-apply-for-a-building-permit/search-the-status-of-a-building-permit-application/"
 )
-HISTORY_DAYS = 90
+HISTORY_DAYS = 365
 PERMIT_FIELDS = (
     "PERMIT_NUM", "REVISION_NUM", "PERMIT_TYPE", "WORK", "STREET_NUM", "STREET_NAME",
     "STREET_TYPE", "STREET_DIRECTION", "GEO_ID", "APPLICATION_DATE", "ISSUED_DATE",

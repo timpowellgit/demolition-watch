@@ -76,7 +76,7 @@ class ReusedRunTest(unittest.TestCase):
              mock.patch.object(runner.fetch, 'read_snapshot', return_value=[{}]), \
              mock.patch.dict(runner.loaders.LOADERS, {'aic_applications': mock.Mock()}) as loaders:
             result = runner.run_source(conn, 'aic_applications', refresh=True, reuse_unchanged=True)
-            acquire.assert_called_once_with('aic_applications', True)
+            acquire.assert_called_once_with('aic_applications', True, None)
             loaders['aic_applications'].assert_not_called()
             self.assertEqual(result.rows_read, 1)
             self.assertEqual(result.rows_written, 0)

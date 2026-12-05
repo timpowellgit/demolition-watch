@@ -40,7 +40,8 @@ class SalvageTest(unittest.TestCase):
         revised = permit(_id=2, REVISION_NUM="01", ISSUED_DATE="2026-12-04", STATUS="Revision Issued")
         interior = permit(_id=3, PERMIT_NUM="26 000003 ALT", PERMIT_TYPE="Building Additions/Alterations",
                           WORK="Interior Demolition")
-        stale = permit(_id=4, PERMIT_NUM="26 000004 DEM", ISSUED_DATE=None)
+        stale = permit(_id=4, PERMIT_NUM="26 000004 DEM", ISSUED_DATE=None,
+                       APPLICATION_DATE="2025-06-01")
         unrelated = permit(_id=5, PERMIT_NUM="26 000005 ALT", PERMIT_TYPE="Building Additions/Alterations",
                            WORK="New Construction", DESCRIPTION="Near a demolished building")
         result = salvage.recent_permits([revised, permit(), interior, stale, unrelated], self.today)

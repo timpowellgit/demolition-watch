@@ -64,6 +64,8 @@
     and protect it from abuse.</li>
   <li>The map loads tiles from OpenFreeMap, which receives your IP address as any map provider
     would. Everything else is served from this site.</li>
+  <li>Street View links open Google Maps in a new tab. Until you click one, no request is made to
+    Google; afterwards their site receives your IP address and may set its own cookies.</li>
   {% if static_release %}<li>The public release has no document uploads or operator login.
     Manual review and email subscriptions are planned for Phase 2.</li>
   {% else %}<li>Uploaded evidence documents are private to the operator until a review is published.</li>{% endif %}
