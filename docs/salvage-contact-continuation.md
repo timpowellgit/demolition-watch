@@ -1,6 +1,6 @@
 # Salvage tracker deployment and contractor research handoff
 
-Start by verifying the production deployment, then run the contact research pilot below against fresh permits while publication proceeds. The useful outcome is a business phone, shared inbox, or contact form that can reach the demolition crew. Keep a confirmed demolition contractor distinct from a developer, applicant, or project office that can route the question.
+Start by verifying the production deployment, then run the contact research pilot below against fresh permits while publication proceeds. The decision rules, record format and finish criteria are in [contact-linking-and-finish.md](contact-linking-and-finish.md). The useful outcome is a business phone, shared inbox, or contact form that can reach the demolition crew. Keep a confirmed demolition contractor distinct from a developer, applicant, or project office that can route the question.
 
 ## 1. Finish deployment
 
