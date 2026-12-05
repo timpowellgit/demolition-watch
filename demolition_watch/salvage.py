@@ -526,6 +526,94 @@ def hamilton_record(row: dict) -> dict | None:
     return record
 
 
+MISSISSAUGA_TABLE = (
+    "https://services6.arcgis.com/hM5ymMLbxIyWTjn2/arcgis/rest/services/"
+    "Issued_Building_Permits/FeatureServer/0"
+)
+
+
+def download_mississauga_permits(since: dt.date) -> list[dict]:
+    """Mississauga flags demolition explicitly and publishes coordinates."""
+    rows: list[dict] = []
+    offset = 0
+    while True:
+        params = {
+            "where": "DEMO = 'Y'",
+            "outFields": "*",
+            "resultOffset": offset,
+            "resultRecordCount": 2000,
+            "orderByFields": "APPLICATION_DATE DESC",
+            "f": "json",
+        }
+        payload = http.get_json(f"{MISSISSAUGA_TABLE}/query?{urllib.parse.urlencode(params)}")
+        batch = [feature["attributes"] for feature in payload.get("features", [])]
+        if not batch:
+            return rows
+        rows.extend(batch)
+        oldest = to_date(batch[-1].get("ISSUE_DATE")) or to_date(batch[-1].get("APPLICATION_DATE"))
+        if len(batch) < 2000 or (oldest and oldest < since):
+            return [
+                row for row in rows
+                if (to_date(row.get("ISSUE_DATE")) or to_date(row.get("APPLICATION_DATE")) or since) >= since
+            ]
+        offset += 2000
+
+
+def mississauga_record(row: dict) -> dict | None:
+    address = clean(row.get("ADDRESS"))
+    number = clean(row.get("BP_NO"))
+    if not address or not number:
+        return None
+    applied = to_date(row.get("APPLICATION_DATE"))
+    issued = to_date(row.get("ISSUE_DATE"))
+    activity = issued or applied
+    if not activity:
+        return None
+    status = clean(row.get("STATUS")) or "Status unlisted"
+    closed_date = to_date(row.get("COMPLETE_DATE"))
+    description = row.get("DESCRIPTION") or ""
+    scope = "Interior" if "interior" in description.lower() else "Whole building described"
+    latitude = row.get("LATITUDE") if isinstance(row.get("LATITUDE"), (int, float)) else None
+    longitude = row.get("LONGITUDE") if isinstance(row.get("LONGITUDE"), (int, float)) else None
+    closed = "COMPLETED" in status.upper() or closed_date is not None
+    return {
+        "id": hashlib.sha256(f"mississauga|{number}".encode()).hexdigest()[:16],
+        "number": number,
+        "revision": None,
+        "address": f"{address.upper()}, MISSISSAUGA",
+        "city": "Mississauga",
+        "work": "Demolition",
+        "scope": scope,
+        "status": status.title(),
+        "stage": "cleared" if closed else ("issued" if issued else "other"),
+        "structure": clean(row.get("BLDG_TYPE")),
+        "current_use": None,
+        "proposed_use": None,
+        "purpose": None,
+        "builder": None,
+        "masonry_mentioned": bool(MATERIALS.search(description)),
+        "existing_materials": [],
+        "other_materials": [],
+        "filed": applied.isoformat() if applied else None,
+        "issued": issued.isoformat() if issued else None,
+        "closed": closed_date.isoformat() if closed_date else None,
+        "source": MISSISSAUGA_TABLE.rsplit("/", 1)[0],
+        "activity": activity.isoformat(),
+        "latitude": latitude,
+        "longitude": longitude,
+        "ward": f"Ward {row['WARD']}" if row.get("WARD") else None,
+        "street_view": street_view_url(latitude, longitude) if latitude and longitude else None,
+        "maps": search_map_url(f"{address}, Mississauga"),
+        "demolition_area": None,
+        "rental_building": None,
+        "heritage": [],
+        "related": [],
+        "same_permit_addresses": [],
+        "description": clean(description),
+        "units": clean(row.get("RES_UNITS")),
+    }
+
+
 def snapshot_path() -> Path:
     return config.DATA_DIR / "salvage-public.json"
 
@@ -575,17 +663,17 @@ def refresh(*, skip_if_current: bool = False) -> dict | None:
         addresses_by_permit.setdefault(record["number"], set()).add(address)
     for record in records:
         record["same_permit_addresses"] = sorted(addresses_by_permit[record["number"]] - {record["address"]})
+    try:
+        for row in download_mississauga_permits(now.date() - dt.timedelta(days=HISTORY_DAYS - 1)):
+            record = mississauga_record(row)
+            if record is not None:
+                records.append(record)
+    except (OSError, RuntimeError, ValueError):
+        print("Mississauga permits temporarily unavailable; publishing Toronto records")
+
     # Hamilton's open permit table was last updated in December 2023, so it
-    # contributes nothing to a rolling 12-month window. The adapter and its
-    # mapping are kept for when the city republishes; enable this block then.
-    #
-    # try:
-    #     for row in download_hamilton_permits(now.date() - dt.timedelta(days=HISTORY_DAYS - 1)):
-    #         record = hamilton_record(row)
-    #         if record is not None:
-    #             records.append(record)
-    # except (OSError, RuntimeError, ValueError):
-    #     print("Hamilton permits temporarily unavailable; publishing Toronto records")
+    # contributes nothing to a rolling 12-month window. Its adapter and tests
+    # are kept for when the city republishes.
     records.sort(key=lambda item: (item["activity"], item["address"]), reverse=True)
     attach_project_contacts(records)
     snapshot = {

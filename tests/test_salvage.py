@@ -154,6 +154,26 @@ class SalvageTest(unittest.TestCase):
         self.assertEqual(record["contact_types"], ["named"])
         self.assertEqual(record["project_name"], "Viewmount and Romar development")
 
+    def test_mississauga_demolition_maps_with_coordinates(self):
+        record = salvage.mississauga_record({
+            "BP_NO": "HOUSDEMO 26-4021",
+            "ADDRESS": "580 ARBOR RD",
+            "STATUS": "COMPLETED -ALL INSP SIGNED OFF",
+            "DESCRIPTION": "DEMOLITION OF EXISTING DETACHED DWELLING & DETACHED GARAGE",
+            "BLDG_TYPE": "DETACHED DWELLING",
+            "APPLICATION_DATE": 1791417600000,
+            "ISSUE_DATE": 1792540800000,
+            "COMPLETE_DATE": 1793145600000,
+            "LATITUDE": 43.5,
+            "LONGITUDE": -79.7,
+            "WARD": 8,
+        })
+        self.assertEqual(record["city"], "Mississauga")
+        self.assertEqual(record["address"], "580 ARBOR RD, MISSISSAUGA")
+        self.assertEqual(record["stage"], "cleared")
+        self.assertEqual(record["latitude"], 43.5)
+        self.assertIsNotNone(record["street_view"])
+
     def test_hamilton_permits_map_to_salvage_records(self):
         record = salvage.hamilton_record({
             "PERMITNUMBER": "C3-21-103216-00",
