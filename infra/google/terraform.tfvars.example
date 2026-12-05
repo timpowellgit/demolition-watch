@@ -1,0 +1,8 @@
+project_id      = "demolition-watch-maps"
+billing_account = "000000-000000-000000"
+budget_usd      = 5
+
+allowed_referrers = [
+  "https://demolition-watch.common-record.workers.dev/*",
+  "http://localhost:8000/*",
+]
