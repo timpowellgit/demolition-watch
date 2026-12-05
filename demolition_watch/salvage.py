@@ -50,6 +50,10 @@ MATERIAL_TAGS = (
     ("Flooring", re.compile(r"\b(?:flooring|floorboards?|parquet)\b", re.I)),
 )
 REPLACEMENT_WORK = re.compile(r"\b(?:new building|new (?:house|laneway|garden)|excavation|shoring|underpinning)\b", re.I)
+COMPANION_FIELDS = (
+    "_id", "GEO_ID", "PERMIT_NUM", "REVISION_NUM", "WORK", "STREET_NUM", "STREET_NAME",
+    "STREET_TYPE", "STREET_DIRECTION", "APPLICATION_DATE", "ISSUED_DATE", "STATUS",
+)
 CONTACT = re.compile(r"@|https?://|\b\d{3}[ -]?\d{3}[ -]?\d{4}\b", re.I)
 PURPOSE = (
     (r"\bsubway extension\b", "Transit construction"),
@@ -282,6 +286,85 @@ def point_id(row: dict) -> int:
     return int(value) if value.isascii() and value.isdecimal() else 0
 
 
+def companion_permits(ids: set[int]) -> dict[int, list[dict]]:
+    """Collect other records by municipal address point, separately from the demolition."""
+    matches = {}
+    for batch in itertools.batched(sorted(ids), 40):
+        offset = 0
+        while True:
+            result = datastore(catalog.PERMIT_RESOURCES["active"],
+                               filters=json.dumps({"GEO_ID": [str(value) for value in batch]}),
+                               fields=",".join(COMPANION_FIELDS),
+                               sort="_id asc", limit=1000, offset=offset)
+            records = result["records"]
+            for row in records:
+                if REPLACEMENT_WORK.search(str(row.get("WORK") or "")):
+                    matches.setdefault(point_id(row), []).append(row)
+            offset += len(records)
+            if offset >= result["total"]:
+                break
+            if not records:
+                raise ValueError("Toronto companion permit pagination stopped early")
+    return matches
+
+
+def related_permits(rows: list[dict], address: str, permit_number: str) -> list[dict]:
+    matches = {}
+    for row in rows:
+        number = clean(row.get("PERMIT_NUM"))
+        if not number or number == permit_number or not IDENTIFIER.fullmatch(number):
+            continue
+        if location_key(permit_address(row)) != location_key(address):
+            continue
+        if number not in matches or revision(row) > revision(matches[number]):
+            matches[number] = row
+    ordered = sorted(matches.values(), key=lambda row: (str(row.get("APPLICATION_DATE") or ""), row["PERMIT_NUM"]),
+                     reverse=True)
+    return [{
+        "number": row["PERMIT_NUM"], "work": clean(row.get("WORK")),
+        "status": clean(row.get("STATUS")), "filed": row.get("APPLICATION_DATE"), "issued": row.get("ISSUED_DATE"),
+    } for row in ordered[:4]]
+
+
+def heritage_register() -> dict[str, list[str]]:
+    by_address = {}
+    offset = 0
+    while True:
+        result = http.get_json(HERITAGE_QUERY + "?" + urlencode({
+            "f": "json", "where": "1=1", "outFields": "ADDRESS,STATUS", "returnGeometry": "false",
+            "orderByFields": "OBJECTID", "resultOffset": offset, "resultRecordCount": 2000,
+        }), attempts=2, timeout=20)
+        rows = result.get("features")
+        if not isinstance(rows, list):
+            raise ValueError("Toronto Heritage Register returned an invalid response")
+        for item in rows:
+            row = item["attributes"]
+            if row.get("ADDRESS") and row.get("STATUS"):
+                by_address.setdefault(location_key(row["ADDRESS"]), set()).add(row["STATUS"])
+        if not result.get("exceededTransferLimit"):
+            break
+        if not rows:
+            raise ValueError("Toronto Heritage Register pagination stopped early")
+        offset += len(rows)
+    return {key: sorted(values) for key, values in by_address.items()}
+
+
+def attach_project_contacts(records: list[dict]) -> None:
+    """Attach individually researched business referrals to their documented permits."""
+    path = Path(__file__).with_name("salvage_project_contacts.json")
+    contacts = json.loads(path.read_text(encoding="utf-8"))
+    by_permit = {}
+    for project in contacts:
+        permits = project["permits"]
+        business = {key: value for key, value in project.items() if key != "permits"}
+        for number, address in permits.items():
+            by_permit[number] = (address, business, sorted(permits.values()))
+    for record in records:
+        entry = by_permit.get(record["number"])
+        if entry and location_key(entry[0]) == location_key(record["address"]):
+            _, record["project_contact"], record["project_addresses"] = entry
+
+
 def snapshot_path() -> Path:
     return config.DATA_DIR / "salvage-public.json"
 
@@ -306,17 +389,41 @@ def refresh(*, skip_if_current: bool = False) -> dict | None:
     rows = download_permits()
     if not rows:
         raise ValueError("The active demolition feed unexpectedly returned no permits")
+    rows.extend(download_permits(cleared_since=now.date() - dt.timedelta(days=HISTORY_DAYS - 1)))
     recent = recent_permits(rows, now.date())
     points = download_points({value for row, _, _ in recent if (value := point_id(row))})
+    try:
+        companion = companion_permits({point_id(row) for row, _, _ in recent
+                                       if point_id(row) and not row.get("_cleared")})
+    except (OSError, RuntimeError, ValueError):
+        print("Companion permits temporarily unavailable; publishing the demolition records")
+        companion = {}
+    try:
+        heritage = heritage_register()
+    except (OSError, RuntimeError, ValueError):
+        print("Heritage Register temporarily unavailable; publishing the demolition records")
+        heritage = {}
+    records = []
+    addresses_by_permit = {}
+    for row, address, date in recent:
+        record = public_record(row, address, date, points.get(point_id(row), {}))
+        record["related"] = related_permits(companion.get(point_id(row), []), address, record["number"])
+        record["heritage"] = heritage.get(location_key(address), [])
+        records.append(record)
+        addresses_by_permit.setdefault(record["number"], set()).add(address)
+    for record in records:
+        record["same_permit_addresses"] = sorted(addresses_by_permit[record["number"]] - {record["address"]})
+    attach_project_contacts(records)
     snapshot = {
         "as_of": now.isoformat(),
         "today": now.date().isoformat(),
         "source_version": version,
         "permit_source": PERMIT_SOURCE,
+        "cleared_source": CLEARED_SOURCE,
+        "heritage_source": HERITAGE_SOURCE,
         "address_source": ADDRESS_SOURCE,
         "permit_lookup": PERMIT_LOOKUP,
-        "records": [public_record(row, address, date, points.get(point_id(row), {}))
-                    for row, address, date in recent],
+        "records": records,
     }
     target = snapshot_path()
     target.parent.mkdir(parents=True, exist_ok=True)

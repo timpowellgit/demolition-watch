@@ -83,7 +83,7 @@
     for (const record of records.values()) {
       const matches = record.age < Number(days.value)
         && (!work.value || record.work === work.value)
-        && (!stage.value || record.stage === stage.value)
+        && (stage.value === "active" ? record.stage !== "cleared" : record.stage === stage.value)
         && (!masonry.checked || record.masonry)
         && (!savedOnly.checked || saved.has(record.id))
         && words.every(word => record.text.includes(word));
@@ -126,6 +126,7 @@
   }
   const linkedLead = records.get(window.location.hash.slice("#lead-".length));
   if (linkedLead?.age >= Number(days.value)) days.value = "90";
+  if (linkedLead?.stage === "cleared") stage.value = "cleared";
   applyFilters();
 
   function mapUnavailable() {
@@ -152,7 +153,7 @@
     map.addLayer({
       id: "salvage-pins", type: "circle", source: "salvage-leads",
       paint: {
-        "circle-color": ["match", ["get", "stage"], "issued", "#2e5c47", "inspection", "#85383d", "#a45322"],
+        "circle-color": ["match", ["get", "stage"], "issued", "#2e5c47", "inspection", "#85383d", "cleared", "#52635b", "#a45322"],
         "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 5, 16, 10],
         "circle-stroke-color": "#fffef8", "circle-stroke-width": 1,
       },

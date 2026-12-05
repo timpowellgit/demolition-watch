@@ -106,3 +106,21 @@ class SalvageTest(unittest.TestCase):
         self.assertEqual(record["closed"], "2026-12-04")
         self.assertNotIn("12 EXAMPLE ST", salvage.issued_feed({"today": self.today.isoformat(), "records": [record]},
                                                               "https://example.org"))
+
+    def test_related_permits_require_the_same_address_and_keep_newest_revision(self):
+        rows = [permit(PERMIT_NUM="26 100001 BLD", REVISION_NUM="00", STATUS="Under Review"),
+                permit(PERMIT_NUM="26 100001 BLD", REVISION_NUM="01", STATUS="Permit Issued"),
+                permit(PERMIT_NUM="26 100002 BLD", STREET_DIRECTION="W")]
+        related = salvage.related_permits(rows, "12 EXAMPLE ST", "26 123456 DEM")
+        self.assertEqual([(item["number"], item["status"]) for item in related],
+                         [("26 100001 BLD", "Permit Issued")])
+
+    def test_public_business_referral_is_tied_to_verified_permit_and_address(self):
+        matching = {"address": "255 VIEWMOUNT AVE", "number": "26 159914 DEM"}
+        unrelated = {"address": "255 VIEWMOUNT AVE", "number": "26 999999 DEM"}
+        wrong_address = {"address": "257 VIEWMOUNT AVE", "number": "26 159914 DEM"}
+        salvage.attach_project_contacts([matching, unrelated, wrong_address])
+        self.assertEqual(matching["project_contact"]["role"], "Developer office")
+        self.assertEqual(len(matching["project_addresses"]), 8)
+        self.assertNotIn("project_contact", unrelated)
+        self.assertNotIn("project_contact", wrong_address)
