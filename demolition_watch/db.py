@@ -11,12 +11,20 @@ from demolition_watch import config
 MIGRATIONS = pathlib.Path(__file__).resolve().parent / "migrations"
 
 
+class ConfigurationError(RuntimeError):
+    """Raised when a required credential is absent. Never falls back."""
+
+
 def connect(role: str = "owner") -> psycopg.Connection:
     """Open a connection as the schema owner or the least-privilege app role."""
     if role == "owner":
         url = config.DATABASE_URL
     elif role == "app":
-        url = config.APP_DATABASE_URL or config.DATABASE_URL
+        url = config.APP_DATABASE_URL
+        if not url:
+            raise ConfigurationError(
+                "APP_DATABASE_URL is not set; refusing to fall back to owner credentials"
+            )
     else:
         raise ValueError(f"unknown role {role!r}")
     return psycopg.connect(url, autocommit=False)

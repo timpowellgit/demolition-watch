@@ -14,8 +14,15 @@ import smtplib
 from demolition_watch import config
 
 
+class EmailDisabled(RuntimeError):
+    """Raised when something tries to send mail while email is switched off."""
+
+
 def send(to: str, subject: str, body: str) -> str:
     """Send or spool one message. Returns 'sent' or the spool path."""
+    if not config.EMAIL_ENABLED:
+        raise EmailDisabled("email is disabled; set DW_EMAIL_ENABLED=1 to send")
+
     message = email.message.EmailMessage()
     message["From"] = config.MAIL_FROM
     message["To"] = to

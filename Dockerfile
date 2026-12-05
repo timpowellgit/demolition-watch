@@ -27,6 +27,6 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD curl -fsS http://127.0.0.1:8000/healthz || exit 1
 
-# Migrations run as the owner connection, then the app serves as the
-# least-privilege role. Both URLs come from the environment.
-CMD ["sh", "-c", "python -m demolition_watch db init && python -m demolition_watch serve --host 0.0.0.0 --port 8000"]
+# Migrations are a separate one-shot service (docker compose run migrate).
+# This image only ever serves.
+CMD ["python", "-m", "demolition_watch", "serve", "--host", "0.0.0.0", "--port", "8000"]

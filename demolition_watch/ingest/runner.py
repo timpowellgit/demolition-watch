@@ -115,14 +115,7 @@ def run(
     sources: list[str] | None = None,
     *,
     refresh: bool = False,
-    migrate: bool = True,
 ) -> list[SourceResult]:
-    if migrate:
-        owner = db.connect("owner")
-        try:
-            db.migrate(owner)
-        finally:
-            owner.close()
     conn = db.connect("app")
     try:
         results = []

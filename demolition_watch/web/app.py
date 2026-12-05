@@ -53,14 +53,38 @@ def create_app() -> FastAPI:
     app.include_router(admin_router)
 
     @app.middleware("http")
-    async def admin_guard(request: Request, call_next):
+    async def security_headers(request: Request, call_next):
         path = request.url.path
         if path.startswith("/admin") and path != "/admin/login":
             if session.verify(request.cookies.get(session.COOKIE_NAME)) is None:
                 return RedirectResponse("/admin/login", status_code=303)
+
         response = await call_next(request)
-        if path.startswith("/admin"):
-            response.headers["Cache-Control"] = "no-store"
+        headers = response.headers
+        headers["X-Content-Type-Options"] = "nosniff"
+        headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        headers["X-Frame-Options"] = "DENY"
+        headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+        headers["Content-Security-Policy"] = (
+            "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; "
+            "form-action 'self'; object-src 'none'; "
+            "img-src 'self' data: blob: https://tiles.openfreemap.org; "
+            "style-src 'self' 'unsafe-inline'; script-src 'self'; "
+            "connect-src 'self' https://tiles.openfreemap.org; "
+            "worker-src 'self' blob:; font-src 'self'"
+        )
+        if config.SITE_URL.startswith("https://"):
+            headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+
+        if path.startswith("/static/"):
+            headers["Cache-Control"] = "public, max-age=3600"
+        elif (
+            path.startswith("/admin")
+            or path.startswith("/subscribe")
+            or path.startswith("/unsubscribe")
+            or path == "/healthz"
+        ):
+            headers["Cache-Control"] = "no-store"
         return response
 
     @app.get("/", response_class=HTMLResponse)
@@ -194,6 +218,36 @@ def create_app() -> FastAPI:
             + "</channel></rss>"
         )
         return Response(content=body, media_type="application/rss+xml")
+
+    @app.get("/readyz")
+    def readyz(conn: psycopg.Connection = Depends(get_conn)):
+        """Liveness plus data freshness, for an external uptime check."""
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute(
+                    "select max(finished_at) as last_ingest from ingestion_run "
+                    "where status = 'succeeded'"
+                )
+                finished = cursor.fetchone()["last_ingest"]
+        except Exception:  # noqa: BLE001
+            return JSONResponse({"ok": False, "database": "down"}, status_code=503)
+        if finished is None:
+            return JSONResponse(
+                {"ok": False, "database": "up", "last_ingest": None,
+                 "reason": "no successful ingestion"},
+                status_code=503,
+            )
+        age_hours = (datetime.datetime.now(datetime.UTC) - finished).total_seconds() / 3600
+        fresh = age_hours <= 36
+        return JSONResponse(
+            {
+                "ok": fresh,
+                "database": "up",
+                "last_ingest": finished.isoformat(),
+                "age_hours": round(age_hours, 1),
+            },
+            status_code=200 if fresh else 503,
+        )
 
     @app.get("/robots.txt", response_class=PlainTextResponse)
     def robots():

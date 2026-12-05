@@ -11,7 +11,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from demolition_watch import config, db
+from demolition_watch import config, config_check, db
 from demolition_watch.detection import engine
 from demolition_watch.detection.evaluate import evaluate
 from demolition_watch.ingest import runner
@@ -75,11 +75,6 @@ def command_stats() -> int:
 
 
 def command_assess(args: argparse.Namespace) -> int:
-    owner = db.connect("owner")
-    try:
-        db.migrate(owner)
-    finally:
-        owner.close()
     conn = db.connect("app")
     try:
         result = engine.assess(conn, limit=args.limit)
@@ -121,7 +116,45 @@ def command_evaluate() -> int:
     return 0
 
 
+def command_check(args: argparse.Namespace) -> int:
+    issues = config_check.problems()
+    print(config_check.describe())
+    if issues:
+        print("\nconfiguration problems:")
+        for issue in issues:
+            print(f"  - {issue}")
+        return 2
+
+    conn = db.connect("app")
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "select max(finished_at) from ingestion_run where status = 'succeeded'"
+            )
+            finished = cursor.fetchone()[0]
+    finally:
+        conn.close()
+
+    if finished is None:
+        print("\nno successful ingestion has ever run")
+        return 1
+
+    import datetime
+
+    age = datetime.datetime.now(datetime.UTC) - finished
+    hours = age.total_seconds() / 3600
+    print(f"\nlast successful ingestion: {finished.isoformat()} ({hours:.1f} h ago)")
+    if hours > args.max_age_hours:
+        print(f"stale: older than {args.max_age_hours:g} hours")
+        return 1
+    print("fresh")
+    return 0
+
+
 def command_notify(args: argparse.Namespace) -> int:
+    if not config.EMAIL_ENABLED:
+        print("email is disabled; no notifications will be sent")
+        return 0
     conn = db.connect("app")
     try:
         created = notify_service.dispatch(conn, send=not args.dry_run)
@@ -153,11 +186,13 @@ def command_admin_password() -> int:
 def command_serve(args: argparse.Namespace) -> int:
     import uvicorn
 
-    owner = db.connect("owner")
-    try:
-        db.migrate(owner)
-    finally:
-        owner.close()
+    issues = config_check.problems()
+    print(config_check.describe())
+    if issues:
+        print("\nrefusing to start:")
+        for issue in issues:
+            print(f"  - {issue}")
+        return 2
     print(f"serving on http://{args.host}:{args.port}")
     uvicorn.run(
         "demolition_watch.web.app:app",
@@ -199,6 +234,11 @@ def main(argv: list[str] | None = None) -> int:
         "evaluate", help="temporal-leakage audit against the approved register"
     )
 
+    check_parser = subparsers.add_parser(
+        "check", help="validate configuration and data freshness"
+    )
+    check_parser.add_argument("--max-age-hours", type=float, default=36.0)
+
     notify_parser = subparsers.add_parser(
         "notify", help="send pending subscriber notifications"
     )
@@ -231,6 +271,8 @@ def main(argv: list[str] | None = None) -> int:
         return command_admin_password()
     if args.command == "notify":
         return command_notify(args)
+    if args.command == "check":
+        return command_check(args)
     return command_stats()
 
 

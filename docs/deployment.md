@@ -1,103 +1,149 @@
 # Deployment
 
-Status: **not deployed.** Everything below is implemented and tested locally.
-Deploying needs a host, a domain and mail credentials, which are decisions for
-the project owner, not something code can supply.
+Status: **prepared locally, not deployed.** The stack builds, validates and
+serves with real data on a laptop. It needs a VPS, a domain and a Cloudflare
+tunnel before it is public.
 
-## What the application needs
+## Shape
 
-| Requirement | Why |
-| --- | --- |
-| A Linux host with Docker and Docker Compose | Runs the web container and PostgreSQL |
-| A domain name | Canonical links, sitemap, email links, `SITE_URL` |
-| HTTPS termination | Session cookies are `Secure` when `SITE_URL` starts with `https://` |
-| SMTP credentials | Subscription confirmation and alerts; without them mail is spooled to disk |
-| An operator password hash | `python -m demolition_watch admin-password` (colon-separated, safe in `.env`) |
-| A backup destination | Encrypted, off the database host |
+```
+Internet → Cloudflare (Access on /admin) → cloudflared → web:8000 (loopback)
+                                                             │
+                                                         db:5432 (no host port)
+```
+
+Three services plus a one-shot migration task. No published database port, no
+public application port; the app listens on `127.0.0.1:8000` so the tunnel is
+the only way in.
+
+## What the server needs
+
+| Item | Notes |
+|---|---|
+| Linux VPS | 2 vCPU / 2 GB / 40 GB, Docker + Compose |
+| Domain on Cloudflare | Registrar or any registrar with Cloudflare DNS |
+| Tunnel token | Zero Trust → Tunnels → create → copy the token |
+| Access application | Self-hosted app for `<domain>/admin*`, one-time PIN to your email |
+| Backup destination | S3/R2 bucket; `age` recipient for encryption |
+
+No SMTP is required for this release: email is disabled and the site says so.
 
 ## First deployment
 
-1. On the host, clone the repository and create `.env`:
+1. Copy `.env.production.example` to `.env` and fill it:
 
    ```bash
-   POSTGRES_PASSWORD=<long random>
-   DW_APP_PASSWORD=<long random>
-   DW_SECRET_KEY=<long random>
-   DW_ADMIN_EMAIL=you@example.com
-   DW_ADMIN_PASSWORD_HASH='pbkdf2_sha256:<iterations>:<salt>:<hash>'
-   SITE_URL=https://your.domain
-   DW_SMTP_HOST=smtp.example.com
-   DW_SMTP_PORT=587
-   DW_SMTP_USER=...
-   DW_SMTP_PASSWORD=...
-   DW_MAIL_FROM='Demolition Watch <alerts@your.domain>'
+   POSTGRES_PASSWORD=$(openssl rand -hex 24)
+   DW_APP_PASSWORD=$(openssl rand -hex 24)
+   DW_SECRET_KEY=$(openssl rand -base64 48)
+   DW_ADMIN_PASSWORD_HASH=$(python -m demolition_watch admin-password)
+   SITE_URL=https://watch.example.com
    DW_CONTACT=you@example.com
+   CLOUDFLARE_TUNNEL_TOKEN=...
+   AGE_RECIPIENT=age1...
+   RCLONE_REMOTE=r2:demolition-watch-backups
    ```
 
-2. Start the stack:
+2. Start the database and apply migrations. Migrations run once, as the owner,
+   in a separate container that exits:
 
    ```bash
-   docker compose -f docker-compose.prod.yml up -d --build
-   docker compose -f docker-compose.prod.yml exec web \
-     python -m demolition_watch ingest --refresh
-   docker compose -f docker-compose.prod.yml exec web \
-     python -m demolition_watch assess
+   docker compose -f docker-compose.prod.yml up -d db
+   docker compose -f docker-compose.prod.yml run --rm migrate
    ```
 
-3. Check `https://your.domain/healthz` returns `{"ok": true, "database": "up"}`.
+3. Start the application and the tunnel:
 
-## Daily jobs
+   ```bash
+   docker compose -f docker-compose.prod.yml up -d web
+   docker compose -f docker-compose.prod.yml --profile tunnel up -d tunnel
+   ```
 
-Both are idempotent and safe to re-run.
+4. Load data:
 
-```bash
-# 04:15 UTC: fetch, load, detect changes, re-assess, notify
-python -m demolition_watch ingest --refresh
-python -m demolition_watch assess
-python -m demolition_watch notify
-```
+   ```bash
+   docker compose -f docker-compose.prod.yml exec web python -m demolition_watch ingest --refresh
+   docker compose -f docker-compose.prod.yml exec web python -m demolition_watch assess
+   ```
 
-Run them from cron on the host, or a scheduled job that execs into the web
-container. If ingestion fails, `ingestion_run` records the failure and
-`stats` shows it; wire an alert to that query or to a non-200 `/healthz`.
+5. Verify:
 
-## Backup and restore
+   ```bash
+   curl -s https://watch.example.com/healthz
+   curl -s https://watch.example.com/readyz   # 503 until the first ingest succeeds
+   ```
 
-A backup is not real until it has been restored once. Do both.
+## Configuration is validated at startup
 
-With Compose, the database container already has `pg_dump`:
+`serve` refuses to start in production when:
 
-```bash
-# Nightly
-docker compose -f docker-compose.prod.yml exec -T db \
-  pg_dump -U demolition_watch -Fc demolition_watch > /backups/dw-$(date -u +%Y%m%d).dump
-docker compose -f docker-compose.prod.yml exec -T db \
-  pg_restore --list < /backups/dw-$(date -u +%Y%m%d).dump > /dev/null
-```
+- `SITE_URL` is not https;
+- `DW_SECRET_KEY` is missing, a known default, or shorter than 32 characters;
+- `APP_DATABASE_URL` is missing or equals the owner URL;
+- `DW_ADMIN_PASSWORD_HASH` is missing, or a plaintext `DW_ADMIN_PASSWORD` is set;
+- `DW_ADMIN_EMAIL` or `DW_CONTACT` is a placeholder;
+- email is enabled without a host or a real sender.
 
-On a host with PostgreSQL client tools, `scripts/backup_database.sh` does the
-same thing and prunes archives older than 30 days:
-
-```bash
-DATABASE_URL=postgresql://owner:...@host:5432/demolition_watch \
-  scripts/backup_database.sh /backups
-```
-
-Restore drill, on a disposable database, never production:
+Run the same check without starting anything:
 
 ```bash
-createdb demolition_watch_restore
-pg_restore --no-owner --dbname demolition_watch_restore /backups/<file>.dump
-psql demolition_watch_restore -c 'select count(*) from property'
-dropdb demolition_watch_restore
+docker compose -f docker-compose.prod.yml exec web python -m demolition_watch check
 ```
 
-Record the date of the last successful drill. The archive contains subscriber
-email addresses; encrypt it and restrict access.
+The web container is given `APP_DATABASE_URL` only. `DATABASE_URL` is set to an
+empty string there, so migration credentials cannot leak into the serving
+process.
 
-## What is deliberately absent
+## Daily job
 
-- No Kubernetes, message broker or microservice. One container, one database.
-- No CDN or external font. MapLibre is vendored; only map tiles are remote.
-- No third-party auth service. One operator, one hashed password, signed cookie.
-- No automatic deploy from `main`. Deployment is a deliberate command.
+```cron
+15 4 * * * /opt/demolition-watch/scripts/daily_job.sh >> /var/log/demolition-watch.log 2>&1
+```
+
+`scripts/daily_job.sh` takes a lock (exit 75 if a run is already active),
+retries ingestion three times with backoff, runs assessment only after a
+successful ingest, then the (currently disabled) notification step, then fails
+the job if the data is older than 36 hours. A failed ingest never reaches the
+notification step.
+
+Point an external uptime monitor at `/readyz`. It returns 503 when the database
+is down or the last successful ingestion is older than 36 hours, so a dead
+server or a dead cron job both produce an alert from outside.
+
+## Backups
+
+```cron
+30 3 * * * DATABASE_URL=... AGE_RECIPIENT=... RCLONE_REMOTE=r2:... \
+  /opt/demolition-watch/scripts/backup_database.sh /var/backups/demolition-watch
+```
+
+The script dumps the database in custom format, verifies the archive with
+`pg_restore --list`, archives `data/documents` and `data/snapshots`, encrypts
+everything with `age` before any upload, copies to the rclone remote, verifies
+the remote copy, and prunes local files older than 30 days. It refuses to
+upload unencrypted archives.
+
+Restore drill — create an empty database first, then:
+
+```bash
+scripts/restore_drill.sh /var/backups/.../demolition-watch-<stamp>.dump.age \
+  postgresql://.../demolition_watch_drill
+```
+
+The script restores and prints row counts; it never creates or drops a
+database. Drop the scratch database yourself when satisfied. **Record the date
+of the last successful drill.** An untested backup is a hope.
+
+## Access and headers
+
+- Cloudflare Access guards `/admin*` at the edge. The application keeps its own
+  signed session, CSRF token and login throttling underneath.
+- Responses carry CSP, `nosniff`, `frame-ancestors 'none'`, a referrer policy
+  and HSTS when `SITE_URL` is https.
+- `/admin*`, `/subscribe*`, `/unsubscribe` and `/healthz` are `no-store`.
+- Static assets are cached for an hour. Nothing else is cached yet.
+
+## What is not in this release
+
+Email and subscriptions (disabled), Cloudflare Containers, D1, a frontend
+rewrite, automatic deployment, and any caching beyond static assets.

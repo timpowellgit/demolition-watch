@@ -86,3 +86,5 @@ templates.env.globals["level_short"] = lambda level: LEVEL_SHORT.get(level, "")
 templates.env.globals["signals_list"] = signals_list
 templates.env.globals["version"] = __version__
 templates.env.globals["site_url"] = config.SITE_URL
+templates.env.globals["email_enabled"] = config.EMAIL_ENABLED
+templates.env.globals["preview"] = config.PREVIEW

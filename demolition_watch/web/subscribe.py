@@ -17,12 +17,21 @@ router = APIRouter()
 
 def _connect() -> psycopg.Connection:
     return psycopg.connect(
-        config.APP_DATABASE_URL or config.DATABASE_URL, row_factory=dict_row
+        config.APP_DATABASE_URL, row_factory=dict_row
+    )
+
+
+def _disabled() -> HTMLResponse:
+    return HTMLResponse(
+        "<p>Email alerts are not available yet. This copy of the site is read-only.</p>",
+        status_code=503,
     )
 
 
 @router.post("/subscribe")
 def subscribe(request: Request, email: str = Form(...), property_id: int = Form(...)):
+    if not config.EMAIL_ENABLED:
+        return _disabled()
     address = email.strip().lower()
     if "@" not in address or len(address) > 254:
         return RedirectResponse(
@@ -89,6 +98,8 @@ def subscribe(request: Request, email: str = Form(...), property_id: int = Form(
 
 @router.get("/subscribe/confirm", response_class=HTMLResponse)
 def confirm(token: str):
+    if not config.EMAIL_ENABLED:
+        return _disabled()
     conn = _connect()
     try:
         with conn.cursor() as cursor:

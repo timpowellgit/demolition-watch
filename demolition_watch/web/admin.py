@@ -32,7 +32,7 @@ LOGIN_LIMIT = 5
 
 def _connect() -> psycopg.Connection:
     return psycopg.connect(
-        config.APP_DATABASE_URL or config.DATABASE_URL, row_factory=dict_row
+        config.APP_DATABASE_URL, row_factory=dict_row
     )
 
 

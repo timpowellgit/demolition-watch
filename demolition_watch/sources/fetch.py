@@ -14,6 +14,7 @@ import gzip
 import hashlib
 import io
 import json
+import os
 import pathlib
 import urllib.parse
 
@@ -128,6 +129,20 @@ def _csv_bytes(fieldnames: list[str], rows: list[dict]) -> bytes:
     return gzip.compress(text.getvalue().encode("utf-8"), mtime=0)
 
 
+def _existing_copy(source: str, sha: str, size: int) -> pathlib.Path | None:
+    """A file anywhere for this source with the same checksum, if one exists."""
+    root = config.SNAPSHOT_DIR / source
+    if not root.is_dir():
+        return None
+    for candidate in root.glob(f"*/*-{sha[:8]}.csv.gz"):
+        try:
+            if candidate.stat().st_size == size:
+                return candidate
+        except OSError:
+            continue
+    return None
+
+
 def write_snapshot(source: str, rows: list[dict], url: str) -> Snapshot:
     retrieved_at = _utcnow()
     directory = config.SNAPSHOT_DIR / source / retrieved_at.strftime("%Y-%m-%d")
@@ -142,7 +157,16 @@ def write_snapshot(source: str, rows: list[dict], url: str) -> Snapshot:
     body = _csv_bytes(fieldnames, rows)
     sha = hashlib.sha256(body).hexdigest()
     path = directory / f"{retrieved_at.strftime('%Y%m%dT%H%M%SZ')}-{sha[:8]}.csv.gz"
-    path.write_bytes(body)
+
+    # Identical content on a later day is hard-linked to the earlier file, so a
+    # feed that has not changed costs no extra disk.
+    existing = _existing_copy(source, sha, len(body))
+    if existing is not None and existing != path:
+        if path.exists():
+            path.unlink()
+        os.link(existing, path)
+    else:
+        path.write_bytes(body)
     return Snapshot(
         source=source,
         url=url,

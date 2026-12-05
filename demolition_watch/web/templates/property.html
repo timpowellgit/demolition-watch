@@ -138,7 +138,10 @@
 
     <div class="card">
       <h3>Get updates for this address</h3>
-      {% if subscribed == 'sent' %}
+      {% if not email_enabled %}
+        <p class="small">Email alerts are not available yet. Follow the
+          <a href="/feed.xml">RSS feed</a> for changes across the city.</p>
+      {% elif subscribed == 'sent' %}
         <p class="small">Check your inbox for a confirmation link. Nothing is sent until you confirm.</p>
       {% elif subscribed == 'confirmed' %}
         <p class="small">Confirmed. You will be emailed when something material changes here.</p>

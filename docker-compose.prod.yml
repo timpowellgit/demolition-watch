@@ -15,22 +15,72 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
 
-  web:
+  # Schema changes run once, with owner credentials. The web service never
+  # receives DATABASE_URL.
+  migrate:
     build: .
-    restart: unless-stopped
-    env_file: .env
+    image: demolition-watch:${DW_IMAGE_TAG:-local}
+    command: ["python", "-m", "demolition_watch", "db", "init"]
+    restart: "no"
     environment:
       DATABASE_URL: postgresql://demolition_watch:${POSTGRES_PASSWORD}@db:5432/demolition_watch
-      APP_DATABASE_URL: postgresql://demolition_watch_app:${DW_APP_PASSWORD}@db:5432/demolition_watch
-      DW_DATA_DIR: /data
-    volumes:
-      - appdata:/data
-    ports:
-      - "${WEB_PORT:-8000}:8000"
     depends_on:
       db:
         condition: service_healthy
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  web:
+    build: .
+    image: demolition-watch:${DW_IMAGE_TAG:-local}
+    command: ["python", "-m", "demolition_watch", "serve", "--host", "0.0.0.0", "--port", "8000"]
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DW_ENVIRONMENT: production
+      DW_DATA_DIR: /data
+      APP_DATABASE_URL: postgresql://demolition_watch_app:${DW_APP_PASSWORD}@db:5432/demolition_watch
+      # Explicitly empty: the serving process must never hold owner credentials.
+      DATABASE_URL: ""
+    volumes:
+      - appdata:/data
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    # Bound to loopback only; public access is through the tunnel.
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  # Start with: docker compose --profile tunnel up -d
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    # Only starts with --profile tunnel; the token must be set then.
+    restart: unless-stopped
+    depends_on:
+      - web
+    profiles: ["tunnel"]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
 
 volumes:
   pgdata:
