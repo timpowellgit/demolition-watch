@@ -70,7 +70,12 @@ def public_index(conn: psycopg.Connection, since: str | None = None) -> list[dic
             left join application a on pl.entity_type = 'application' and a.id = pl.entity_id
             left join candidate_assessment ca on ca.application_id = a.id and ca.is_current
             group by p.id
+            -- The cutoff trims Toronto's long history. Other municipalities
+            -- publish smaller feeds and sometimes no dates at all, so they are
+            -- kept in full rather than silently dropped.
             having (%(since)s::date is null
+                    or p.municipality <> 'toronto'
+                    or max(a.submitted_at) is null
                     or max(a.submitted_at) >= %(since)s::date
                     or bool_or(pl.entity_type = 'demolition_approval'))
             order by p.id
