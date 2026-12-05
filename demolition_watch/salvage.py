@@ -349,20 +349,91 @@ def heritage_register() -> dict[str, list[str]]:
     return {key: sorted(values) for key, values in by_address.items()}
 
 
+ROLE_ORDER = (
+    ("demolition contractor", 0),
+    ("general contractor", 1),
+    ("developer", 2),
+    ("applicant", 3),
+    ("project office", 4),
+    ("community office", 4),
+)
+NUMBERED = re.compile(r"^\s*\d{3,}\b")
+AGENCY = re.compile(
+    r"\b(metrolinx|city of toronto|toronto transit|tTC|createto|infrastructure ontario|"
+    r"province of ontario|government of canada)\b",
+    re.I,
+)
+
+
+def contact_type(contact: dict) -> str:
+    """Named company, numbered company, or public agency. Declared wins."""
+    declared = str(contact.get("type") or "").strip().lower()
+    if declared in {"named", "numbered", "agency"}:
+        return declared
+    business = str(contact.get("business") or "")
+    if NUMBERED.match(business):
+        return "numbered"
+    if AGENCY.search(business):
+        return "agency"
+    return "named"
+
+
+def _role_rank(role: str | None) -> int:
+    text = (role or "").lower()
+    for name, rank in ROLE_ORDER:
+        if name in text:
+            return rank
+    return 5
+
+
+def project_contacts(project: dict) -> list[dict]:
+    """Every contact for a project, most specific role first.
+
+    Accepts either a single flat contact (the original shape) or a `contacts`
+    list, so older entries keep working.
+    """
+    raw = project.get("contacts")
+    if not raw:
+        raw = [{key: value for key, value in project.items()
+                if key not in ("permits", "contacts", "project")}]
+    contacts, seen = [], set()
+    for item in raw:
+        contact = {key: value for key, value in item.items() if key != "permits"}
+        contact["type"] = contact_type(contact)
+        key = ((contact.get("business") or "").lower(), (contact.get("role") or "").lower())
+        if key in seen:
+            continue
+        seen.add(key)
+        contacts.append(contact)
+    contacts.sort(key=lambda item: (_role_rank(item.get("role")), (item.get("business") or "").lower()))
+    return contacts
+
+
 def attach_project_contacts(records: list[dict]) -> None:
     """Attach individually researched business referrals to their documented permits."""
     path = Path(__file__).with_name("salvage_project_contacts.json")
-    contacts = json.loads(path.read_text(encoding="utf-8"))
+    projects = json.loads(path.read_text(encoding="utf-8"))
     by_permit = {}
-    for project in contacts:
+    for project in projects:
         permits = project["permits"]
-        business = {key: value for key, value in project.items() if key != "permits"}
+        people = project_contacts(project)
+        if not people:
+            continue
         for number, address in permits.items():
-            by_permit[number] = (address, business, sorted(permits.values()))
+            # First project wins, so a later entry cannot silently remap a permit.
+            by_permit.setdefault(
+                number, (address, people, sorted(permits.values()), project.get("project"))
+            )
     for record in records:
         entry = by_permit.get(record["number"])
         if entry and location_key(entry[0]) == location_key(record["address"]):
-            _, record["project_contact"], record["project_addresses"] = entry
+            _, people, addresses, name = entry
+            record["project_contacts"] = people
+            record["project_contact"] = people[0]
+            record["project_addresses"] = addresses
+            record["project_name"] = name
+            record["contact_roles"] = sorted({(item.get("role") or "").lower() for item in people})
+            record["contact_types"] = sorted({item["type"] for item in people})
 
 
 def snapshot_path() -> Path:

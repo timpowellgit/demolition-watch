@@ -1,6 +1,20 @@
 # Brick salvage tracker handoff
 
+For the current release verification and the next contractor research batch,
+start with the [deployment and contact continuation](salvage-contact-continuation.md).
+
 ## Latest checkpoint
+
+[PR 12](https://github.com/timpowellgit/demolition-watch/pull/12) passed the
+test and image checks and merged at `b73b627`. Its
+[publication run](https://github.com/timpowellgit/demolition-watch/actions/runs/47549825069)
+was pending behind the earlier full refresh at handoff. Start with those
+two runs and confirm whether the production page serves the new contact
+filter. The local preview at `http://localhost:8809/salvage` was browser
+tested for 11 filtered referrals over 90 days and a separate 361-record
+cleared list. The full export contained 748 salvage permit/address records,
+seven early planning leads, 36 RSS items and 16,314 total assets. The
+isolated suite ran 92 tests with four data-dependent skips.
 
 The public-record branch now wires active and cleared permits into the
 tracker, with a default filter for active leads. It shows the City closure
@@ -42,10 +56,9 @@ City material.
   404. Recheck the run and the public route before claiming release. Three
   existing feeds changed and the remote row-by-row import can take a while.
   Keep the existing publication guards and avoid overlapping deploys.
-- Follow-up branch: `codex/salvage-public-records`. The first checkpoint adds
-  tested extraction for scope, material context, reported demolition area, and
-  cleared dates. It does not yet wire the cleared feed or new fields into the
-  page. Later commits on this branch take precedence over this checkpoint.
+- The follow-up on `codex/salvage-public-records` merged in PR 12. It wires
+  the cleared feed and tested extraction for scope, material context, reported
+  demolition area, and cleared dates into the public page.
 
 ## Architecture
 

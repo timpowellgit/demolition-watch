@@ -9,7 +9,7 @@
   const work = document.getElementById("salvage-work");
   const stage = document.getElementById("salvage-stage");
   const masonry = document.getElementById("salvage-masonry");
-  const contactOnly = document.getElementById("salvage-contact-only");
+  const contactFilter = document.getElementById("salvage-contact");
   const savedOnly = document.getElementById("salvage-saved");
   const empty = document.getElementById("salvage-empty");
   const count = document.getElementById("salvage-count");
@@ -43,7 +43,10 @@
       text: element.textContent.toLowerCase().replace(/\s+/g, " "),
       age: (today - Date.parse(details.activity)) / 86400000,
       stage: details.stage, work: details.work, masonry: details.masonry === "true",
-      projectContact: details.projectContact === "true",
+      hasContact: details.hasContact === "true",
+      roles: (details.contactRoles || "").split("|").filter(Boolean),
+      types: (details.contactTypes || "").split("|").filter(Boolean),
+      permitBuilder: details.permitBuilder === "true",
     };
     records.set(id, record);
     function updateSaveButton() {
@@ -79,6 +82,22 @@
     };
   }
 
+  function contactMatches(record, mode) {
+    if (mode === "any") return true;
+    if (mode === "has") return record.hasContact;
+    if (mode === "none") return !record.hasContact && !record.permitBuilder;
+    if (mode === "numbered") return record.types.includes("numbered");
+    if (mode === "builder") return !record.hasContact && record.permitBuilder;
+    if (mode === "demolition") {
+      return record.roles.some(role => role.includes("demolition contractor"));
+    }
+    if (mode === "office") {
+      return record.roles.some(role =>
+        role.includes("developer") || role.includes("applicant") || role.includes("office"));
+    }
+    return true;
+  }
+
   function applyFilters() {
     const words = query.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
     visible = [];
@@ -87,7 +106,7 @@
         && (!work.value || record.work === work.value)
         && (stage.value === "active" ? record.stage !== "cleared" : record.stage === stage.value)
         && (!masonry.checked || record.masonry)
-        && (!contactOnly.checked || record.projectContact)
+        && contactMatches(record, contactFilter.value)
         && (!savedOnly.checked || saved.has(record.id))
         && words.every(word => record.text.includes(word));
       record.element.hidden = !matches;

@@ -115,6 +115,44 @@ class SalvageTest(unittest.TestCase):
         self.assertEqual([(item["number"], item["status"]) for item in related],
                          [("26 100001 BLD", "Permit Issued")])
 
+    def test_multiple_contacts_are_ordered_labelled_and_deduplicated(self):
+        project = {
+            "project": "Test project",
+            "permits": {"26 000001 DEM": "1 TEST ST"},
+            "contacts": [
+                {"role": "Developer office", "business": "Example Developments Inc.",
+                 "website": "https://example.org",
+                 "evidence": "https://example.org/e", "verified": "2026-12-05"},
+                {"role": "Demolition contractor", "business": "1234567 Ontario Inc.",
+                 "phone": "+1-416-555-0100"},
+                {"role": "Developer office", "business": "Example Developments Inc."},
+            ],
+        }
+        people = salvage.project_contacts(project)
+        self.assertEqual([person["role"] for person in people],
+                         ["Demolition contractor", "Developer office"])
+        self.assertEqual(people[0]["type"], "numbered")
+        self.assertEqual(people[1]["type"], "named")
+
+    def test_flat_contact_entry_still_normalises(self):
+        project = {
+            "project": "Legacy",
+            "role": "Developer office",
+            "business": "Example Corp.",
+            "permits": {"26 000002 DEM": "2 TEST ST"},
+        }
+        people = salvage.project_contacts(project)
+        self.assertEqual(len(people), 1)
+        self.assertEqual(people[0]["role"], "Developer office")
+        self.assertEqual(people[0]["type"], "named")
+
+    def test_attachment_exposes_roles_and_types_for_filtering(self):
+        record = {"address": "255 VIEWMOUNT AVE", "number": "26 159914 DEM"}
+        salvage.attach_project_contacts([record])
+        self.assertEqual(record["contact_roles"], ["developer office"])
+        self.assertEqual(record["contact_types"], ["named"])
+        self.assertEqual(record["project_name"], "Viewmount and Romar development")
+
     def test_public_business_referral_is_tied_to_verified_permit_and_address(self):
         matching = {"address": "255 VIEWMOUNT AVE", "number": "26 159914 DEM"}
         unrelated = {"address": "255 VIEWMOUNT AVE", "number": "26 999999 DEM"}

@@ -52,7 +52,17 @@
     </label>
     <div class="salvage-toggles">
       <label class="salvage-check"><input type="checkbox" id="salvage-masonry"> Brick or masonry mentioned</label>
-      <label class="salvage-check"><input type="checkbox" id="salvage-contact-only"> Project contact available</label>
+      <label class="salvage-select">Contact
+        <select id="salvage-contact">
+          <option value="any" selected>Any record</option>
+          <option value="has">Has a researched contact</option>
+          <option value="demolition">Demolition contractor</option>
+          <option value="office">Developer or applicant office</option>
+          <option value="numbered">Numbered company</option>
+          <option value="builder">Builder named on permit only</option>
+          <option value="none">No contact found</option>
+        </select>
+      </label>
       <label class="salvage-check"><input type="checkbox" id="salvage-saved"> Saved only</label>
     </div>
   </div>
@@ -84,7 +94,8 @@
         {% for record in snapshot.records %}
         <li id="lead-{{ record.id }}" class="salvage-record" data-id="{{ record.id }}" data-activity="{{ record.activity }}"
             {% if record.masonry_mentioned %}data-masonry="true"{% endif %}
-            {% if record.project_contact and record.stage != 'cleared' %}data-project-contact="true"{% endif %}
+            {% if record.project_contacts and record.stage != 'cleared' %}data-has-contact="true" data-contact-roles="{{ record.contact_roles|join('|') }}" data-contact-types="{{ record.contact_types|join('|') }}"{% endif %}
+            {% if record.builder and record.stage != 'cleared' %}data-permit-builder="true"{% endif %}
             data-stage="{{ record.stage }}" data-work="{{ 'interior' if 'interior' in record.work|lower else 'building' }}"
             {% if record.latitude is not none and record.longitude is not none %}data-lat="{{ record.latitude }}" data-lng="{{ record.longitude }}"{% endif %}>
           <div class="salvage-record-head">
@@ -100,12 +111,41 @@
             <span>Issued <strong>{{ record.issued|date or 'unlisted' }}</strong></span>
             {% if record.closed %}<span>City closure date <strong>{{ record.closed|date }}</strong></span>{% endif %}
           </p>
-          {% if record.project_contact and record.stage != 'cleared' %}
-          {% set contact = record.project_contact %}
+          {% if record.project_contacts and record.stage != 'cleared' %}
           <div class="salvage-referral">
-            <p><strong>{{ contact.business }}</strong> · {{ contact.role }}</p>
-            <p><a href="tel:{{ contact.phone }}">{{ contact.phone }}</a> · <a href="mailto:{{ contact.email }}">{{ contact.email }}</a> · <a href="{{ contact.website }}">Business website ↗</a></p>
-            <p>Ask for the demolition contractor. <a href="{{ contact.evidence }}">{{ contact.evidence_label }}</a>{% if contact.address_evidence %} · <a href="{{ contact.address_evidence }}">Addresses in the project</a>{% endif %} · Checked {{ contact.verified|date }}</p>
+            {% if record.project_name %}<p class="contact-project">{{ record.project_name }}</p>{% endif %}
+            {% for contact in record.project_contacts %}
+            <div class="contact-row">
+              <p class="contact-head">
+                <strong>{{ contact.business }}</strong>
+                <span class="contact-role">{{ contact.role }}</span>
+                {% if contact.type == 'numbered' %}<span class="contact-type">Numbered company</span>{% endif %}
+                {% if contact.type == 'agency' %}<span class="contact-type">Public agency</span>{% endif %}
+              </p>
+              <p class="contact-links">
+                {% if contact.phone %}<a href="tel:{{ contact.phone }}">{{ contact.phone }}</a>{% endif %}
+                {% if contact.email %}<a href="mailto:{{ contact.email }}">Email</a>{% endif %}
+                {% if contact.form %}<a href="{{ contact.form }}" rel="external">Contact form ↗</a>{% endif %}
+                {% if contact.website %}<a href="{{ contact.website }}" rel="external">Website ↗</a>{% endif %}
+              </p>
+              <p class="contact-evidence">
+                {% if contact.evidence %}<a href="{{ contact.evidence }}">{{ contact.evidence_label or 'Role evidence' }}</a>{% endif %}
+                {% if contact.address_evidence %} · <a href="{{ contact.address_evidence }}">Addresses in the project</a>{% endif %}
+                {% if contact.verified %} · Checked {{ contact.verified|date }}{% endif %}
+              </p>
+              {% if 'demolition contractor' not in (contact.role or '')|lower %}
+              <p class="contact-ask">Ask for the demolition contractor.</p>
+              {% endif %}
+            </div>
+            {% endfor %}
+            {% if record.builder %}
+            <p class="contact-builder">Builder named on the permit: <strong>{{ record.builder }}</strong> <span class="contact-type">Unverified role</span></p>
+            {% endif %}
+          </div>
+          {% elif record.builder and record.stage != 'cleared' %}
+          <div class="salvage-referral salvage-referral-muted">
+            <p><strong>{{ record.builder }}</strong> <span class="contact-type">Builder named on the permit</span></p>
+            <p class="contact-ask">No researched contact route yet. The builder on a permit is not confirmation of who will do the demolition.</p>
           </div>
           {% endif %}
           <dl class="salvage-fields">
