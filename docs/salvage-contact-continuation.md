@@ -26,7 +26,7 @@ curl -fsS "$site/salvage-feed.xml" | python -c 'import sys, xml.etree.ElementTre
 curl -fsS "$site/public/status.json" | jq -e 'select(.preview == false and .salvage_as_of != null) | {generated_at,salvage_as_of,salvage_source_version}'
 ```
 
-- Record the deployed run, commit, and live snapshot date. Verify the first observed four-hour permit check (`17 */4 * * *`, UTC) and the full daily refresh (`23 5 * * *`, UTC). The extra job checks the active City feed version. A match with the published version skips export and deployment. A changed feed rebuilds using the latest successful rental data without re-importing it. The daily full refresh also catches changes isolated to the cleared feed. GitHub's schedule checks for newer City data, and the City controls when that data arrives.
+- Record the deployed run, commit, and live snapshot date. Verify the first observed four-hour permit check (`17 */4 * * *`, UTC) and the full daily refresh (`23 5 * * *`, UTC). The extra job checks all four cities and Toronto's cleared feed. A match with the published permit records and date skips export and deployment. A change rebuilds using the latest successful rental data without re-importing it. A failed permit feed leaves the last successful build online. GitHub schedules the checks, and each city controls when its data arrives.
 
 ## 2. Find more contact routes
 

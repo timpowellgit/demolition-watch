@@ -72,8 +72,8 @@ Google Maps with a public coordinate, with no paid API. Saved permit IDs are
 already local to the browser and are optional.
 
 `.github/workflows/publish-free.yml` publishes with Wrangler and personal
-1Password injection. It checks for a changed permit dataset at minute 17
-every four hours. The normal full refresh is at 05:23 UTC. An unchanged
+1Password injection. It checks all four cities and Toronto's cleared records
+at minute 17 every four hours. The normal full refresh is at 05:23 UTC. An unchanged
 extra check skips the deploy. A changed extra check skips the rental import
 but still needs a fresh, successful rental snapshot to render the site.
 Credentials stay in the existing deployment vault, with no new provider

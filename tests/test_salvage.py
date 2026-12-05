@@ -1,5 +1,7 @@
 import datetime as dt
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 from xml.etree import ElementTree
@@ -28,13 +30,41 @@ def permit(**changes):
 class SalvageTest(unittest.TestCase):
     today = dt.date(2026, 12, 5)
 
-    def test_extra_check_skips_download_only_when_source_version_is_live(self):
-        with patch.object(salvage, "source_version", return_value="version-1"), \
-             patch.object(salvage.http, "get_json", return_value={
-                 "salvage_source_version": "version-1", "preview": False,
-             }), patch.object(salvage, "download_permits") as download:
+    def test_extra_check_considers_other_cities_before_skipping_publication(self):
+        today = dt.datetime.now(salvage.TORONTO).date().isoformat()
+        toronto = permit(ISSUED_DATE=today)
+        brampton = {"city": "Brampton", "address": "1 EXAMPLE STREET", "activity": today, "number": "BP-1"}
+        with tempfile.TemporaryDirectory() as directory, \
+             patch.object(salvage.config, "DATA_DIR", Path(directory)), \
+             patch.object(salvage, "download_permits", return_value=[toronto]), \
+             patch.object(salvage, "download_points", return_value={}), \
+             patch.object(salvage, "companion_permits", return_value={}), \
+             patch.object(salvage, "heritage_register", return_value={}), \
+             patch.object(salvage, "download_mississauga_permits", return_value=[]), \
+             patch.object(salvage, "download_brampton_permits", return_value=[brampton]) as download, \
+             patch.object(salvage, "brampton_record", side_effect=lambda row: row), \
+             patch.object(salvage, "download_oakville_permits", return_value=[]), \
+             patch.object(salvage.http, "get_json") as get_json:
+            initial = salvage.refresh()
+            get_json.return_value = {"salvage_source_version": initial["source_version"], "preview": False}
             self.assertIsNone(salvage.refresh(skip_if_current=True))
-            download.assert_not_called()
+            download.return_value = [{**brampton, "status": "Issued"}]
+            updated = salvage.refresh(skip_if_current=True)
+            self.assertNotEqual(updated["source_version"], initial["source_version"])
+            download.side_effect = ValueError("Brampton returned an invalid demolition permit response")
+            with self.assertRaisesRegex(ValueError, "Brampton"):
+                salvage.refresh(skip_if_current=True)
+            self.assertEqual(salvage.snapshot(), updated)
+
+    def test_arcgis_error_does_not_turn_into_an_empty_city_feed(self):
+        with patch.object(salvage.http, "get_json", return_value={"error": {"code": 500}}):
+            for city, download in (
+                ("Mississauga", salvage.download_mississauga_permits),
+                ("Brampton", salvage.download_brampton_permits),
+                ("Oakville", salvage.download_oakville_permits),
+            ):
+                with self.subTest(city=city), self.assertRaisesRegex(ValueError, city):
+                    download(self.today)
 
     def test_recent_activity_uses_latest_revision_and_excludes_unrelated_work(self):
         revised = permit(_id=2, REVISION_NUM="01", ISSUED_DATE="2026-12-04", STATUS="Revision Issued")

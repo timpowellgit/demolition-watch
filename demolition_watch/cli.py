@@ -277,7 +277,7 @@ def main(argv: list[str] | None = None) -> int:
     subparsers.add_parser("stats", help="row counts and recent runs")
     salvage_parser = subparsers.add_parser("salvage-refresh", help="refresh the public demolition permit snapshot")
     salvage_parser.add_argument("--skip-if-current", action="store_true",
-                                help="skip when this source version is already live at SITE_URL")
+                                help="skip writing when all-city permit records match the live snapshot")
 
     export_parser = subparsers.add_parser("export", help="build the free public static release")
     export_parser.add_argument("--output", default="dist")
