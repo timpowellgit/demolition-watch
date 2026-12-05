@@ -31,7 +31,10 @@
   </label>
 </div>
 
-<div id="map" role="img" aria-label="Map of tracked Toronto properties"></div>
+<div id="map" role="img" aria-label="Map of tracked Toronto properties"
+     data-url="{{ '/public/map.json' if static_release else '/api/geojson' }}" data-level="2" data-zoom="10.8"
+     {% if static_release %}data-static="true"{% endif %}></div>
+<p id="map-status" class="small" role="status"></p>
 
 <p class="small" style="margin-top:12px">Only properties with a recorded coordinate appear.
   Applications without a location are still listed on their property page.</p>
@@ -43,8 +46,5 @@
 
 {% block body_extra %}
 <script src="{{ url_for('static', path='vendor/maplibre-gl.js') }}"></script>
-<script>
-  window.DW_MAP = { url: "/api/geojson", zoom: 10.8 };
-</script>
 <script src="{{ url_for('static', path='map.js') }}"></script>
 {% endblock %}

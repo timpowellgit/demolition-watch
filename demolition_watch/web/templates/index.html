@@ -4,8 +4,8 @@
 {% block content %}
 <section class="hero">
   <h1>Toronto rental buildings, before the wrecking ball</h1>
-  <p class="lede">Development applications at rental addresses, published the day they appear,
-    with the evidence behind every claim. Search an address to see its applications and history.</p>
+  <p class="lede">Development applications at addresses that may contain rental housing,
+    with the reasons for each flag. Search an address to see its applications and history.</p>
 
   <form action="/search" method="get" role="search">
     <label class="skip" for="q">Address or application number</label>
@@ -45,7 +45,9 @@
 
 <h2>Map</h2>
 <p class="small">Every dot is a property with at least one tracked application. Darker means stronger evidence.</p>
-<div id="map" role="img" aria-label="Map of tracked properties in Toronto"></div>
+<div id="map" role="img" aria-label="Map of tracked properties in Toronto"
+     data-url="{{ '/public/map.json' if static_release else '/api/geojson' }}" data-level="2" data-zoom="10.6"
+     {% if static_release %}data-static="true"{% endif %}></div>
 
 <h2 id="how-to-read">How to read an entry</h2>
 <p>Nothing on this site is a prediction dressed up as a fact. Every property carries one of
@@ -87,8 +89,5 @@
 
 {% block body_extra %}
 <script src="{{ url_for('static', path='vendor/maplibre-gl.js') }}"></script>
-<script>
-  window.DW_MAP = { url: "/api/geojson?level=2", zoom: 10.6 };
-</script>
 <script src="{{ url_for('static', path='map.js') }}"></script>
 {% endblock %}

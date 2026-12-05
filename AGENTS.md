@@ -16,6 +16,12 @@ printable notices. Milestone 8 (deployment) is prepared but not deployed.
 Do not write more research or planning documents unless a finding changes a
 decision.
 
+The first public release targets free static Cloudflare hosting with scheduled
+Python ingestion and a separate Neon Free database. See docs/free-deployment.md.
+Manual review and email are Phase 2, not launch blockers. Never upgrade a plan
+or purchase a VPS to complete the first release. Publish automatic flags with
+their unverified labels; preserve the evidence rules below.
+
 ## Commands
 
 ```bash

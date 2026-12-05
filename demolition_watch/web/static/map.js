@@ -3,12 +3,13 @@
   const container = document.getElementById("map");
   if (!container || !window.maplibregl) return;
 
-  const config = window.DW_MAP || {};
+  const config = container.dataset;
+  let publicData;
   const map = new maplibregl.Map({
     container: "map",
     style: "https://tiles.openfreemap.org/styles/liberty",
     center: [-79.39, 43.66],
-    zoom: config.zoom || 11,
+    zoom: Number(config.zoom) || 11,
     attributionControl: true,
   });
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
@@ -25,8 +26,25 @@
     return (config.url || "/api/geojson") + "?" + params.toString();
   }
 
-  map.on("load", function () {
-    map.addSource("properties", { type: "geojson", data: sourceUrl() });
+  async function data() {
+    if (!config.static) return sourceUrl();
+    publicData ||= fetch(config.url).then(response => {
+      if (!response.ok) throw new Error("Map data unavailable");
+      return response.json();
+    });
+    return window.DW_PUBLIC.mapFeatures(await publicData,
+      document.getElementById("filter-level")?.value || config.level || "1",
+      document.getElementById("filter-year")?.value,
+      document.getElementById("filter-status")?.value);
+  }
+  function showError() {
+    const message = document.getElementById("map-status");
+    if (message) message.textContent = "Map data could not load. Please use address search.";
+  }
+  map.on("load", async function () {
+    let initial;
+    try { initial = await data(); } catch (error) { showError(); return; }
+    map.addSource("properties", { type: "geojson", data: initial });
 
     map.addLayer({
       id: "property-circles",
@@ -46,14 +64,16 @@
       const feature = event.features[0];
       const props = feature.properties;
       const label = { 1: "Application detected", 2: "Possible rental displacement", 3: "Documented proposal" };
-      popup
-        .setLngLat(feature.geometry.coordinates)
-        .setHTML(
-          '<strong>' + props.address + "</strong><br>" +
-          '<span style="font-size:12px">' + (label[props.level] || "") + "</span><br>" +
-          '<a href="' + props.url + '">Open property</a>'
-        )
-        .addTo(map);
+      const content = document.createElement("div");
+      const address = document.createElement("strong");
+      address.textContent = props.address;
+      const evidence = document.createElement("p");
+      evidence.textContent = (label[props.level] || "") + (Number(props.level) === 2 ? " — unverified" : "");
+      const link = document.createElement("a");
+      link.href = props.url;
+      link.textContent = "Open property";
+      content.append(address, evidence, link);
+      popup.setLngLat(feature.geometry.coordinates).setDOMContent(content).addTo(map);
     });
     map.on("mouseenter", "property-circles", function () {
       map.getCanvas().style.cursor = "pointer";
@@ -63,9 +83,16 @@
     });
   });
 
-  function refresh() {
+  let refreshNumber = 0;
+  async function refresh() {
+    const number = ++refreshNumber;
     const source = map.getSource("properties");
-    if (source) source.setData(sourceUrl());
+    if (source) {
+      try {
+        const selected = await data();
+        if (number === refreshNumber) source.setData(selected);
+      } catch (error) { showError(); }
+    }
   }
   ["filter-level", "filter-year", "filter-status"].forEach(function (id) {
     document.getElementById(id)?.addEventListener("change", refresh);

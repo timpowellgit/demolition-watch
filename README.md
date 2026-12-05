@@ -4,9 +4,11 @@ An independent, open-source project to detect Toronto rental properties facing
 demolition, redevelopment or tenant displacement — and to tell the people who
 live there before it is too late to act.
 
-**Status: Milestones 1–7 implemented and running locally. Milestone 8
-(deployment) is prepared but not deployed — it needs a host, a domain and mail
-credentials.**
+**First release: free static hosting, automatic flags and City approval data.
+Manual document review and email subscriptions are Phase 2.** The application
+is implemented locally; public deployment still needs account setup and live
+verification. No paid server, domain purchase or mail provider is required.
+See [free deployment](docs/free-deployment.md).
 
 Running today: ingestion of six public City datasets, change detection, a
 detection engine with a measured recall, a public site, an authenticated review

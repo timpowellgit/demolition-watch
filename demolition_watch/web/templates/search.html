@@ -12,6 +12,12 @@
   <button class="button" type="submit">Search</button>
 </form>
 
+{% if static_release %}
+<p id="search-status" class="small" role="status">Enter an address or application number.</p>
+<ul id="search-results" class="list card" hidden></ul>
+<noscript>Search needs JavaScript. You can browse recently flagged addresses on the homepage.</noscript>
+{% endif %}
+
 {% if query %}
   <p class="small">{{ results|length }} address{% if results|length != 1 %}es{% endif %} matching
     “{{ query }}”.{% if results|length == 40 %} Showing the first 40.{% endif %}</p>
@@ -44,4 +50,8 @@
   <p class="small">Searches match the address as published by the City and application numbers.
     Names, postal codes and unit numbers are not indexed.</p>
 {% endif %}
+{% endblock %}
+
+{% block body_extra %}
+{% if static_release %}<script src="/static/search.js"></script>{% endif %}
 {% endblock %}

@@ -254,7 +254,24 @@ def main(argv: list[str] | None = None) -> int:
 
     subparsers.add_parser("stats", help="row counts and recent runs")
 
+    export_parser = subparsers.add_parser("export", help="build the free public static release")
+    export_parser.add_argument("--output", default="dist")
+    export_parser.add_argument("--max-age-hours", type=float, default=36)
+    export_parser.add_argument("--limit", type=int, help="local preview only: limit property pages")
+
     args = parser.parse_args(argv)
+    if args.command == "export":
+        import json
+        import pathlib
+        from demolition_watch.web.export import export_site
+
+        try:
+            result = export_site(pathlib.Path(args.output), max_age_hours=args.max_age_hours, limit=args.limit)
+        except ValueError as error:
+            print(str(error), file=sys.stderr)
+            return 1
+        print(json.dumps(result, indent=2))
+        return 0
     if args.command == "db":
         return command_db_init() if args.action == "init" else command_stats()
     if args.command == "ingest":
