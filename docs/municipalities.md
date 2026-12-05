@@ -62,7 +62,8 @@ Toronto publishes these through CKAN; other cities publish them differently.
 | Hamilton | [Building and Demolition Permits 2017 to present](https://services.arcgis.com/rYz782eMbySr2srL/arcgis/rest/services/Building_and_Demolition_Permits_2017_to_Present/FeatureServer/6) | Table: permit number, address, work class, dates, status, description. No coordinates. **Newest row is December 2023.** | Adapter written, disabled until the feed updates |
 | Brampton | Building_Permits layer | Fields not yet mapped for demolition work | Candidate |
 | **Mississauga** | [Issued Building Permits](https://services6.arcgis.com/hM5ymMLbxIyWTjn2/arcgis/rest/services/Issued_Building_Permits/FeatureServer/0) | `DEMO = 'Y'`, address, description, dates, coordinates, units, ward. Current to October 2026. | **Wired** |
-| Oakville, Kingston | Building permits layers exist | Fields not yet mapped | Candidate |
+| **Oakville** | [Issued Building Permits](https://services5.arcgis.com/QJebCdoMf4PF8fJP/arcgis/rest/services/Issued_Building_Permits/FeatureServer/0) | `Worktype = 'Demolition'`, structured address, issue date, status, subtype, coordinates. Current. | **Wired** |
+| Kingston | Building permits layer exists, but its metadata endpoint returns no fields | Not usable as published | Blocked |
 
 Hamilton's date fields reject server-side comparisons, so the adapter fetches
 demolition rows newest-first and stops once a page falls outside the window.

@@ -709,6 +709,97 @@ def brampton_record(feature: dict) -> dict | None:
     }
 
 
+OAKVILLE_PERMITS = (
+    "https://services5.arcgis.com/QJebCdoMf4PF8fJP/arcgis/rest/services/"
+    "Issued_Building_Permits/FeatureServer/0"
+)
+
+
+def download_oakville_permits(since: dt.date) -> list[dict]:
+    features: list[dict] = []
+    offset = 0
+    while True:
+        params = {
+            "where": "Worktype = 'Demolition'",
+            "outFields": "*",
+            "returnGeometry": "true",
+            "outSR": "4326",
+            "resultOffset": offset,
+            "resultRecordCount": 2000,
+            "orderByFields": "ISSUEDATE DESC",
+            "f": "json",
+        }
+        payload = http.get_json(f"{OAKVILLE_PERMITS}/query?{urllib.parse.urlencode(params)}")
+        batch = payload.get("features", [])
+        if not batch:
+            return features
+        features.extend(batch)
+        oldest = to_date(batch[-1]["attributes"].get("ISSUEDATE"))
+        if len(batch) < 2000 or (oldest and oldest < since):
+            return [
+                feature for feature in features
+                if (to_date(feature["attributes"].get("ISSUEDATE")) or since) >= since
+            ]
+        offset += 2000
+
+
+def oakville_record(feature: dict) -> dict | None:
+    row = feature.get("attributes") or {}
+    number = clean(row.get("FOLDERRSN"))
+    house = clean(row.get("PROPHOUSE"))
+    street = " ".join(part for part in (clean(row.get("PROPSTREET")), clean(row.get("PROPSTREETTYPE"))) if part)
+    if not number or not house or not street:
+        return None
+    issued = to_date(row.get("ISSUEDATE"))
+    if not issued:
+        return None
+    status = clean(row.get("Status")) or "Status unlisted"
+    subtype = row.get("Subtype") or ""
+    description = row.get("FOLDERDESCRIPTION") or ""
+    scope = "Partial or accessory structure" if "accessory" in description.lower() else "Whole building described"
+    latitude = (feature.get("geometry") or {}).get("y")
+    longitude = (feature.get("geometry") or {}).get("x")
+    if not isinstance(latitude, (int, float)) or not isinstance(longitude, (int, float)):
+        latitude = longitude = None
+    closed = status.lower() in ("closed", "cancelled", "canceled")
+    return {
+        "id": hashlib.sha256(f"oakville|{number}".encode()).hexdigest()[:16],
+        "number": f"oakville-{number}",
+        "revision": None,
+        "address": f"{house} {street}, OAKVILLE".upper(),
+        "city": "Oakville",
+        "work": "Demolition",
+        "scope": scope,
+        "status": status,
+        "stage": "cleared" if closed else "issued",
+        "structure": clean(subtype),
+        "current_use": None,
+        "proposed_use": None,
+        "purpose": None,
+        "builder": None,
+        "masonry_mentioned": bool(MATERIALS.search(description)),
+        "existing_materials": [],
+        "other_materials": [],
+        "filed": issued.isoformat(),
+        "issued": issued.isoformat(),
+        "closed": None,
+        "source": OAKVILLE_PERMITS.rsplit("/", 1)[0],
+        "activity": issued.isoformat(),
+        "latitude": latitude,
+        "longitude": longitude,
+        "ward": None,
+        "street_view": street_view_url(latitude, longitude) if latitude and longitude else None,
+        "maps": search_map_url(f"{house} {street}, Oakville"),
+        "demolition_area": None,
+        "rental_building": None,
+        "heritage": [],
+        "related": [],
+        "same_permit_addresses": [],
+        "description": clean(description),
+        "units": None,
+    }
+
+
 def snapshot_path() -> Path:
     return config.DATA_DIR / "salvage-public.json"
 
@@ -773,6 +864,14 @@ def refresh(*, skip_if_current: bool = False) -> dict | None:
                 records.append(record)
     except (OSError, RuntimeError, ValueError):
         print("Brampton permits temporarily unavailable; publishing other cities")
+
+    try:
+        for feature in download_oakville_permits(now.date() - dt.timedelta(days=HISTORY_DAYS - 1)):
+            record = oakville_record(feature)
+            if record is not None:
+                records.append(record)
+    except (OSError, RuntimeError, ValueError):
+        print("Oakville permits temporarily unavailable; publishing other cities")
 
     # Hamilton's open permit table was last updated in December 2023, so it
     # contributes nothing to a rolling 12-month window. Its adapter and tests
