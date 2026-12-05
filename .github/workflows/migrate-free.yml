@@ -1,0 +1,41 @@
+name: Apply database migrations (free project)
+
+# Schema changes are applied deliberately, never as part of a publish. This is
+# the only workflow that receives schema-owner credentials.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: free-migrations
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    if: vars.FREE_RELEASE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: free-production
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Apply migrations as the schema owner
+        env:
+          DATABASE_URL: ${{ secrets.DW_OWNER_DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "DW_OWNER_DATABASE_URL is not set in the free-production environment" >&2
+            exit 1
+          fi
+          python -m demolition_watch db init

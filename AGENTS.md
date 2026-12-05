@@ -18,11 +18,13 @@ hosted publication status and its current limitations.
 Do not write more research or planning documents unless a finding changes a
 decision.
 
-The first public release targets free static Cloudflare hosting with scheduled
-Python ingestion and a separate Neon Free database. See docs/free-deployment.md.
-Manual review and email are Phase 2, not launch blockers. Never upgrade a plan
-or purchase a VPS to complete the first release. Publish automatic flags with
-their unverified labels; preserve the evidence rules below.
+The public release is a free static export on Cloudflare, refreshed by a
+scheduled GitHub Action from a separate Neon Free database. See
+docs/free-deployment.md. Manual review is implemented and runs locally against
+the same database; it is not part of the static site and needs no public admin
+surface. Email subscriptions stay off. Never upgrade a plan or purchase a VPS
+to complete the first release. Publish automatic flags with their unverified
+labels; preserve the evidence rules below.
 
 ## Commands
 

@@ -227,10 +227,58 @@ local snapshots and database should be retained. Durable offsite provenance
 storage and recovery automation need a separate free-quota implementation
 before relying exclusively on hosted history.
 
+## Review against the same database
+
+The review interface is already implemented and stays in the repository. It does
+not need to be public, and it does not need a paid server: run it where you are,
+against the same database the exporter reads.
+
+```bash
+APP_DATABASE_URL='postgresql://...' \
+DW_ADMIN_EMAIL='you@example.com' \
+DW_ADMIN_PASSWORD_HASH='pbkdf2_sha256:...' \
+  python -m demolition_watch serve --port 8000
+```
+
+Open `http://127.0.0.1:8000/admin`. Nothing is exposed to the internet, so no
+tunnel and no Access application are required. A verified Level 3 review appears
+on the public site at the next publication: run **Refresh and publish free
+public site** manually, or export and deploy locally.
+
+Two rules:
+
+- Review writes and the daily workflow must use the same database. Never
+  publish from a second copy, or a published review will disappear at the next
+  refresh.
+- The exporter reads the current schema. Apply migrations before deploying code
+  that depends on them.
+
+## Migrations
+
+The publish workflow deliberately never holds schema-owner credentials. Apply
+schema changes with the manual **Apply database migrations (free project)**
+workflow, which uses the `free-production` environment and the
+`DW_OWNER_DATABASE_URL` secret. That workflow is the only place owner
+credentials are used.
+
+## Backup warning
+
+Neon Free keeps a short point-in-time window (six hours on the existing
+Common Record project) and there is no offsite copy yet. A bad migration or an
+accidental delete can therefore lose review history permanently. Until a real
+backup exists, take a dump before every migration:
+
+```bash
+pg_dump --format=custom --no-owner "$DW_OWNER_DATABASE_URL" > before-migration.dump
+```
+
+The public pages can be regenerated from the City's data. Review decisions,
+uploaded evidence and their provenance cannot.
+
 ## Phase 2
 
-Bring back the existing document review, verified-proposal publication,
-printable notices and optional subscriptions when their hosting, persistence
-and operating process have been tested. None is a gate for the automatic
-read-only first release. The VPS instructions are an optional later route,
-not a requirement to launch.
+Email subscriptions remain off. The review, verified-propagation, printable
+notice and newsletter features exist in the application; only the parts that
+need a sending provider or a public admin surface are deferred. A VPS is an
+optional route for an always-on review interface, not a requirement for the
+public site or for reviewing locally.
