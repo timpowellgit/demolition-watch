@@ -170,11 +170,12 @@ Never paste tokens, passwords, or connection strings into chat or workflow logs.
 
 ## Daily publication
 
-The same job checks Toronto Building's active permits every four hours and
-publishes `/salvage` when the City's dataset version changes. The City lists
-the source's cadence as daily. The extra checks skip database ingestion and
-skip deployment when the permit dataset is already current. The daily full
-job also refreshes the salvage snapshot and
+The same job checks Toronto's active and cleared permits and the Mississauga,
+Brampton, and Oakville feeds every four hours. It compares the resulting
+public salvage records and date with the deployed snapshot. The extra checks
+skip rental database ingestion and skip deployment when the snapshot is
+already current. A failed permit feed leaves the last published site live.
+The daily full job also refreshes the salvage snapshot and
 joins recent demolition entries to municipal address points by their public
 identifier and address. It fetches these records separately from the
 multi-unit permits used by the rental detection engine. Run

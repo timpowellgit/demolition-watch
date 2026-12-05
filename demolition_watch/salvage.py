@@ -551,7 +551,7 @@ def download_mississauga_permits(since: dt.date) -> list[dict]:
             "f": "json",
         }
         payload = http.get_json(f"{MISSISSAUGA_TABLE}/query?{urllib.parse.urlencode(params)}")
-        batch = [feature["attributes"] for feature in payload.get("features", [])]
+        batch = [feature["attributes"] for feature in permit_features(payload, "Mississauga")]
         if not batch:
             return rows
         rows.extend(batch)
@@ -641,7 +641,7 @@ def download_brampton_permits(since: dt.date) -> list[dict]:
             "f": "json",
         }
         payload = http.get_json(f"{BRAMPTON_PERMITS}/query?{urllib.parse.urlencode(params)}")
-        batch = payload.get("features", [])
+        batch = permit_features(payload, "Brampton")
         if not batch:
             return features
         features.extend(batch)
@@ -735,7 +735,7 @@ def download_oakville_permits(since: dt.date) -> list[dict]:
             "f": "json",
         }
         payload = http.get_json(f"{OAKVILLE_PERMITS}/query?{urllib.parse.urlencode(params)}")
-        batch = payload.get("features", [])
+        batch = permit_features(payload, "Oakville")
         if not batch:
             return features
         features.extend(batch)
@@ -809,22 +809,14 @@ def snapshot_path() -> Path:
     return config.DATA_DIR / "salvage-public.json"
 
 
-def source_version() -> str | None:
-    url = http.ckan_url("package_show", {"id": "building-permits-active-permits"})
-    result = http.get_json(url, attempts=2, timeout=25)
-    value = result.get("result", {}).get("last_refreshed")
-    return value if isinstance(value, str) and value else None
+def permit_features(payload: dict, city: str) -> list[dict]:
+    features = payload.get("features")
+    if "error" in payload or not isinstance(features, list):
+        raise ValueError(f"{city} returned an invalid demolition permit response")
+    return features
 
 
 def refresh(*, skip_if_current: bool = False) -> dict | None:
-    version = source_version()
-    if skip_if_current and version:
-        try:
-            deployed = http.get_json(config.SITE_URL + "/public/status.json", attempts=1, timeout=15)
-        except (OSError, RuntimeError, ValueError):
-            deployed = {}
-        if deployed.get("salvage_source_version") == version and not deployed.get("preview"):
-            return None
     now = dt.datetime.now(TORONTO)
     rows = download_permits()
     if not rows:
@@ -854,39 +846,34 @@ def refresh(*, skip_if_current: bool = False) -> dict | None:
         addresses_by_permit.setdefault(record["number"], set()).add(address)
     for record in records:
         record["same_permit_addresses"] = sorted(addresses_by_permit[record["number"]] - {record["address"]})
-    try:
-        for row in download_mississauga_permits(now.date() - dt.timedelta(days=HISTORY_DAYS - 1)):
-            record = mississauga_record(row)
-            if record is not None:
+    since = now.date() - dt.timedelta(days=HISTORY_DAYS - 1)
+    for download, build_record in (
+        (download_mississauga_permits, mississauga_record),
+        (download_brampton_permits, brampton_record),
+        (download_oakville_permits, oakville_record),
+    ):
+        for row in download(since):
+            if record := build_record(row):
                 records.append(record)
-    except (OSError, RuntimeError, ValueError):
-        print("Mississauga permits temporarily unavailable; publishing Toronto records")
-
-    try:
-        for feature in download_brampton_permits(now.date() - dt.timedelta(days=HISTORY_DAYS - 1)):
-            record = brampton_record(feature)
-            if record is not None:
-                records.append(record)
-    except (OSError, RuntimeError, ValueError):
-        print("Brampton permits temporarily unavailable; publishing other cities")
-
-    try:
-        for feature in download_oakville_permits(now.date() - dt.timedelta(days=HISTORY_DAYS - 1)):
-            record = oakville_record(feature)
-            if record is not None:
-                records.append(record)
-    except (OSError, RuntimeError, ValueError):
-        print("Oakville permits temporarily unavailable; publishing other cities")
 
     # Hamilton's open permit table was last updated in December 2023, so it
     # contributes nothing to a rolling 12-month window. Its adapter and tests
     # are kept for when the city republishes.
     attach_project_contacts(records)
     records.sort(key=lambda item: (max(item["activity"], item.get("demolition_awarded", "")),
-                                   item["address"]), reverse=True)
+                                   item["address"], item["city"], item["number"]), reverse=True)
+    today = now.date().isoformat()
+    version = hashlib.sha256(json.dumps([today, records], sort_keys=True).encode()).hexdigest()
+    if skip_if_current:
+        try:
+            deployed = http.get_json(config.SITE_URL + "/public/status.json", attempts=1, timeout=15)
+        except (OSError, RuntimeError, ValueError):
+            deployed = {}
+        if deployed.get("salvage_source_version") == version and not deployed.get("preview"):
+            return None
     snapshot = {
         "as_of": now.isoformat(),
-        "today": now.date().isoformat(),
+        "today": today,
         "source_version": version,
         "permit_source": PERMIT_SOURCE,
         "cleared_source": CLEARED_SOURCE,
