@@ -10,22 +10,29 @@ Phase 0 and Phase 0.1 are complete. Read
 before proposing implementation work. Do not build automated document scraping:
 see `docs/decisions/0001-data-access-and-mvp-shape.md`.
 
+Milestone 1 (data ingestion) is implemented in `demolition_watch/`. Follow the
+milestones in the implementation brief. Do not write more research or planning
+documents unless a finding changes a decision.
+
 ## Commands
 
-There is no application yet. The runnable code is the verification probe and
-the Phase 0.1 analysis:
-
 ```bash
-python3 scripts/verify_sources.py
-python3 scripts/verify_sources.py --deep
+docker compose up -d
+.venv/bin/python -m demolition_watch db init
+.venv/bin/python -m demolition_watch ingest [--refresh] [--only SOURCE]
+.venv/bin/python -m demolition_watch stats
+.venv/bin/python -m unittest discover -s tests
+.venv/bin/python -m compileall -q demolition_watch scripts tests
+
+# Phase 0 probes and the Phase 0.1 analysis
+python3 scripts/verify_sources.py [--deep]
 python3 scripts/phase01_fetch.py
 python3 scripts/phase01_detection.py
-python3 -m unittest scripts/test_addresses.py
-python3 -m compileall scripts
 ```
 
-Use the Python standard library until a dependency has been agreed. Ask before
-adding a production dependency.
+Use the Python standard library until a dependency has been agreed. The one
+agreed production dependency is `psycopg` (PostgreSQL driver). Ask before
+adding another.
 
 ## Rules
 

@@ -4,7 +4,12 @@ An independent, open-source project to detect Toronto rental properties facing
 demolition, redevelopment or tenant displacement — and to tell the people who
 live there before it is too late to act.
 
-**Status: Phase 0.1 (detection study) complete. No production code yet.**
+**Status: Milestone 1 (data ingestion) implemented. Phases 0 and 0.1 research
+complete.**
+
+Running today: a PostgreSQL schema and an idempotent ingestion pipeline that
+loads six public City datasets and normalises addresses across them. See
+[Running it](#running-it).
 
 Start with the two research reports:
 
@@ -65,6 +70,48 @@ Supporting material:
    about a day, long before approval, but nothing public records when a
    landlord notified tenants. That needs a prospective study.
 
+## Running it
+
+Requires Docker and Python 3.12 or newer.
+
+```bash
+docker compose up -d                     # PostgreSQL 17 on localhost:55433
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python -m demolition_watch db init
+.venv/bin/python -m demolition_watch ingest
+.venv/bin/python -m demolition_watch stats
+```
+
+`ingest` reuses a snapshot already downloaded today. Add `--refresh` to pull
+again, or `--only aic_applications` to load one source.
+
+The first run on 2026-12-04 imported:
+
+| Table | Rows |
+|---|---:|
+| `property` | 25,586 |
+| `property_address` | 35,596 |
+| `application` | 12,286 (7,417 live, 8,639 historical, 3,770 in both) |
+| `property_link` | 82,450 |
+| `rental_building` | 4,189 (3,611 RentSafeTO, 578 subsidized) |
+| `permit` | 49,337 |
+| `demolition_approval` | 174 |
+
+Address normalisation works across sources: the 174 approved demolitions join
+to at least one development application for 169 of them, which is exactly the
+Phase 0.1 figure.
+
+Design notes:
+
+- Every download is stored as a gzipped CSV snapshot with its SHA-256. The
+  same content is never stored twice.
+- Ingestion is idempotent. Running it twice leaves the row counts unchanged.
+- A bad row is recorded in `ingestion_error` and the run continues; a failed
+  source is recorded in `ingestion_run` with its traceback.
+- Where the live AIC layer and the lagged development-application CSV
+  disagree, the live layer wins. `status_source` records which one was used.
+
 ## Reproduce the numbers
 
 The probes use only the Python standard library and public endpoints.
@@ -81,7 +128,6 @@ Phase 0.1:
 ```bash
 python3 scripts/phase01_fetch.py        # cache public datasets in data/cache/
 python3 scripts/phase01_detection.py    # recall, volume, latency, register stats
-python3 -m unittest scripts/test_addresses.py
 ```
 
 Downloaded data is git-ignored. Figures drift as the City updates its data; the

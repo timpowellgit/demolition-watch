@@ -1,0 +1,20 @@
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: demolition-watch-db
+    environment:
+      POSTGRES_DB: demolition_watch
+      POSTGRES_USER: demolition_watch
+      POSTGRES_PASSWORD: demolition_watch
+    ports:
+      - "55433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U demolition_watch -d demolition_watch"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:

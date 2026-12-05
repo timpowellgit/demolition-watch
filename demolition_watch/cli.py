@@ -1,0 +1,106 @@
+"""Command line entry point.
+
+    python3 -m demolition_watch db init
+    python3 -m demolition_watch ingest              # cached snapshot if taken today
+    python3 -m demolition_watch ingest --refresh    # download again
+    python3 -m demolition_watch stats
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+
+from demolition_watch import config, db
+from demolition_watch.ingest import runner
+from demolition_watch.sources import catalog
+
+TABLES = (
+    "property",
+    "property_address",
+    "application",
+    "property_link",
+    "rental_building",
+    "permit",
+    "demolition_approval",
+    "source_snapshot",
+    "ingestion_run",
+    "ingestion_error",
+)
+
+
+def command_db_init() -> int:
+    conn = db.connect()
+    try:
+        applied = db.migrate(conn)
+    finally:
+        conn.close()
+    print("applied migrations:", applied or "none (already up to date)")
+    return 0
+
+
+def command_ingest(args: argparse.Namespace) -> int:
+    sources = [args.only] if args.only else None
+    if args.only and args.only not in catalog.DATASETS:
+        print(f"unknown source {args.only!r}; choose from {', '.join(catalog.DATASET_ORDER)}")
+        return 2
+    print(f"database: {_masked_database_url()}")
+    results = runner.run(sources, refresh=args.refresh)
+    failed = [result for result in results if result.status != "succeeded"]
+    return 1 if failed else 0
+
+
+def command_stats() -> int:
+    conn = db.connect()
+    try:
+        with conn.cursor() as cursor:
+            for table in TABLES:
+                cursor.execute(f"select count(*) from {table}")
+                print(f"{table:<24} {cursor.fetchone()[0]:>8}")
+            cursor.execute(
+                "select source, status, rows_read, rows_written, finished_at "
+                "from ingestion_run order by id desc limit 8"
+            )
+            print("\nrecent runs")
+            for row in cursor.fetchall():
+                print("  ", row)
+            cursor.execute("select count(*) from ingestion_error")
+            print(f"\nrow errors recorded: {cursor.fetchone()[0]}")
+    finally:
+        conn.close()
+    return 0
+
+
+def _masked_database_url() -> str:
+    url = config.DATABASE_URL
+    if "@" in url and "//" in url:
+        scheme, rest = url.split("//", 1)
+        credentials, host = rest.split("@", 1)
+        user = credentials.split(":", 1)[0]
+        return f"{scheme}//{user}:***@{host}"
+    return url
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="demolition_watch")
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    db_parser = subparsers.add_parser("db", help="database administration")
+    db_parser.add_argument("action", choices=("init", "status"))
+
+    ingest_parser = subparsers.add_parser("ingest", help="fetch and load public data")
+    ingest_parser.add_argument("--refresh", action="store_true", help="download again")
+    ingest_parser.add_argument("--only", help="ingest a single source")
+
+    subparsers.add_parser("stats", help="row counts and recent runs")
+
+    args = parser.parse_args(argv)
+    if args.command == "db":
+        return command_db_init() if args.action == "init" else command_stats()
+    if args.command == "ingest":
+        return command_ingest(args)
+    return command_stats()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,46 @@
+"""Database connection and migration runner."""
+
+from __future__ import annotations
+
+import pathlib
+
+import psycopg
+
+from demolition_watch import config
+
+MIGRATIONS = pathlib.Path(__file__).resolve().parent / "migrations"
+
+
+def connect() -> psycopg.Connection:
+    return psycopg.connect(config.DATABASE_URL, autocommit=False)
+
+
+def applied_versions(conn: psycopg.Connection) -> set[int]:
+    with conn.cursor() as cursor:
+        cursor.execute(
+            "select to_regclass('public.schema_migration') is not null as exists"
+        )
+        if not cursor.fetchone()[0]:
+            return set()
+        cursor.execute("select version from schema_migration")
+        return {row[0] for row in cursor.fetchall()}
+
+
+def migrate(conn: psycopg.Connection) -> list[int]:
+    """Apply every migration not yet recorded, in filename order."""
+    done = applied_versions(conn)
+    applied: list[int] = []
+    for path in sorted(MIGRATIONS.glob("*.sql")):
+        version = int(path.name.split("_", 1)[0])
+        if version in done:
+            continue
+        sql = path.read_text(encoding="utf-8")
+        with conn.cursor() as cursor:
+            cursor.execute(sql)
+            cursor.execute(
+                "insert into schema_migration (version, name) values (%s, %s)",
+                (version, path.name),
+            )
+        conn.commit()
+        applied.append(version)
+    return applied

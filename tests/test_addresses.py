@@ -2,16 +2,16 @@
 """Hermetic tests for the address normaliser.
 
 Run:
-    python3 -m unittest scripts/test_addresses.py
+    python3 -m unittest discover -s tests
 """
 
 import pathlib
 import sys
 import unittest
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
-from addresses import development_key, parse_addresses  # noqa: E402
+from demolition_watch.addresses import development_key, parse_addresses  # noqa: E402
 
 
 class ParseAddressesTest(unittest.TestCase):

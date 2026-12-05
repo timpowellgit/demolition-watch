@@ -28,9 +28,9 @@ import re
 import statistics
 import sys
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
-from addresses import development_key, parse_addresses  # noqa: E402
+from demolition_watch.addresses import development_key, parse_addresses  # noqa: E402
 
 CACHE = pathlib.Path(__file__).resolve().parent.parent / "data" / "cache"
 OUTPUT = pathlib.Path(__file__).resolve().parent.parent / "data" / "phase01_metrics.json"
