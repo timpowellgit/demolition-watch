@@ -258,7 +258,6 @@ def create_app() -> FastAPI:
         return (
             "User-agent: *\nAllow: /\n"
             f"Sitemap: {config.SITE_URL}/sitemap.xml\n"
-            f"Feed: {config.SITE_URL}/feed.xml\n"
         )
 
     @app.get("/sitemap.xml")
