@@ -251,3 +251,5 @@ input, select, textarea { max-width: 100%; }
   main { padding: 0; }
   .card { border: 1px solid #999; }
 }
+
+.map-popup-actions { display: flex; flex-wrap: wrap; gap: 5px 12px; }

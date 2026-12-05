@@ -170,6 +170,20 @@ Never paste tokens, passwords, or connection strings into chat or workflow logs.
 
 ## Daily publication
 
+The same job checks Toronto Building's active permits every four hours and
+publishes `/salvage` when the City's dataset version changes. The City lists
+the source's cadence as daily. The extra checks skip database ingestion and
+skip deployment when the permit dataset is already current. The daily full
+job also refreshes the salvage snapshot and
+joins recent demolition entries to municipal address points by their public
+identifier and address. It fetches these records separately from the
+multi-unit permits used by the rental detection engine. Run
+`python -m demolition_watch salvage-refresh` before a local export to populate
+the page. Only selected public fields and short labels derived from the work
+description are exported. The builder field displays clearly identified
+businesses only. The map links out to Street View with no API key. Saved
+leads are stored in the user's browser.
+
 In GitHub create an environment named `free-production` with:
 
 | Kind | Name | Value |

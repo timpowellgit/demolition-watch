@@ -255,6 +255,9 @@ def main(argv: list[str] | None = None) -> int:
     serve_parser.add_argument("--port", type=int, default=8000)
 
     subparsers.add_parser("stats", help="row counts and recent runs")
+    salvage_parser = subparsers.add_parser("salvage-refresh", help="refresh the public demolition permit snapshot")
+    salvage_parser.add_argument("--skip-if-current", action="store_true",
+                                help="skip when this source version is already live at SITE_URL")
 
     export_parser = subparsers.add_parser("export", help="build the free public static release")
     export_parser.add_argument("--output", default="dist")
@@ -262,6 +265,15 @@ def main(argv: list[str] | None = None) -> int:
     export_parser.add_argument("--limit", type=int, help="local preview only: limit property pages")
 
     args = parser.parse_args(argv)
+    if args.command == "salvage-refresh":
+        from demolition_watch import salvage
+
+        snapshot = salvage.refresh(skip_if_current=args.skip_if_current)
+        if snapshot is None:
+            print("The current City permit dataset version is already live")
+        else:
+            print(f"Salvage snapshot: {len(snapshot['records'])} recent demolition permit records")
+        return 0
     if args.command == "export":
         import json
         import pathlib

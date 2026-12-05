@@ -19,7 +19,7 @@ import datetime
 import email.utils
 import html
 
-from demolition_watch import __version__, config
+from demolition_watch import __version__, config, salvage
 from demolition_watch.notify import service as notify_service
 from demolition_watch.web import queries, session
 from demolition_watch.web.admin import router as admin_router
@@ -149,6 +149,14 @@ def create_app() -> FastAPI:
         conn: psycopg.Connection = Depends(get_conn),
     ):
         return render(request, "data.html", dashboard=queries.dashboard(conn))
+
+    @app.get("/salvage", response_class=HTMLResponse)
+    def salvage_page(request: Request):
+        return render(request, "salvage.html", snapshot=salvage.snapshot())
+
+    @app.get("/salvage-feed.xml")
+    def salvage_feed():
+        return Response(salvage.issued_feed(salvage.snapshot(), config.SITE_URL), media_type="application/rss+xml")
 
     @app.get("/api/geojson")
     def geojson(

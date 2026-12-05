@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '23 5 * * *'
+    - cron: '17 */4 * * *'
   push:
     branches: [main]
     paths:
@@ -39,11 +40,26 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      - run: pip install -r requirements.txt
+      - name: Check for updated demolition permits
+        id: salvage
+        env:
+          PERMITS_ONLY: ${{ github.event.schedule == '17 */4 * * *' }}
+        run: |
+          if [[ "$PERMITS_ONLY" == "true" ]]; then
+            python -m demolition_watch salvage-refresh --skip-if-current
+          else
+            python -m demolition_watch salvage-refresh
+          fi
+          if [[ -s data/salvage-public.json ]]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-node@v4
+        if: steps.salvage.outputs.publish == 'true'
         with:
           node-version: '22'
-      - run: pip install -r requirements.txt
       - name: Load only deployment secrets from personal 1Password
+        if: steps.salvage.outputs.publish == 'true'
         uses: 1password/load-secrets-action@v5
         with:
           export-env: true
@@ -52,6 +68,7 @@ jobs:
           APP_DATABASE_URL: op://DemolitionWatchDeploy/neon-runtime/uri
           CLOUDFLARE_API_TOKEN: op://DemolitionWatchDeploy/cloudflare-worker-deploy/credential
       - name: Check required setup
+        if: steps.salvage.outputs.publish == 'true'
         run: |
           python - <<'PY'
           import os
@@ -62,16 +79,21 @@ jobs:
               raise SystemExit('SITE_URL must be the final HTTPS origin')
           PY
       - name: Refresh all public sources
+        if: steps.salvage.outputs.publish == 'true' && github.event.schedule != '17 */4 * * *'
         run: python -m demolition_watch ingest --refresh --reuse-unchanged
       - name: Assess automatically
+        if: steps.salvage.outputs.publish == 'true' && github.event.schedule != '17 */4 * * *'
         run: python -m demolition_watch assess
       - name: Export public assets and enforce free limits
+        if: steps.salvage.outputs.publish == 'true'
         run: python -m demolition_watch export
       - name: Publish static assets only
+        if: steps.salvage.outputs.publish == 'true'
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: npx --yes wrangler@4.171.0 deploy
       - name: Check the published snapshot
+        if: steps.salvage.outputs.publish == 'true'
         run: |
           python - <<'PY'
           import json, os, time, urllib.request, urllib.error
@@ -86,7 +108,8 @@ jobs:
               try:
                   with urllib.request.urlopen(request, timeout=15) as response:
                       actual = json.load(response)
-                  if actual['generated_at'] == expected['generated_at'] and not actual.get('preview'):
+                  if (actual['generated_at'] == expected['generated_at'] and not actual.get('preview')
+                      and actual.get('salvage_as_of') == expected['salvage_as_of']):
                       print('Verified published snapshot:', actual['generated_at'])
                       break
               except (urllib.error.URLError, ValueError):

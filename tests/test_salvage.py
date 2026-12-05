@@ -1,0 +1,87 @@
+import datetime as dt
+import unittest
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlparse
+from xml.etree import ElementTree
+
+from demolition_watch import salvage
+
+
+def permit(**changes):
+    return {
+        "_id": 1,
+        "PERMIT_NUM": "26 123456 DEM",
+        "REVISION_NUM": "00",
+        "PERMIT_TYPE": "Demolition Folder (DM)",
+        "WORK": "Demolition",
+        "STREET_NUM": "12",
+        "STREET_NAME": "EXAMPLE",
+        "STREET_TYPE": "ST",
+        "GEO_ID": "9701",
+        "APPLICATION_DATE": "2026-08-20",
+        "ISSUED_DATE": "2026-12-03",
+        "STATUS": "Permit Issued",
+        **changes,
+    }
+
+
+class SalvageTest(unittest.TestCase):
+    today = dt.date(2026, 12, 5)
+
+    def test_extra_check_skips_download_only_when_source_version_is_live(self):
+        with patch.object(salvage, "source_version", return_value="version-1"), \
+             patch.object(salvage.http, "get_json", return_value={
+                 "salvage_source_version": "version-1", "preview": False,
+             }), patch.object(salvage, "download_permits") as download:
+            self.assertIsNone(salvage.refresh(skip_if_current=True))
+            download.assert_not_called()
+
+    def test_recent_activity_uses_latest_revision_and_excludes_unrelated_work(self):
+        revised = permit(_id=2, REVISION_NUM="01", ISSUED_DATE="2026-12-04", STATUS="Revision Issued")
+        interior = permit(_id=3, PERMIT_NUM="26 000003 ALT", PERMIT_TYPE="Building Additions/Alterations",
+                          WORK="Interior Demolition")
+        stale = permit(_id=4, PERMIT_NUM="26 000004 DEM", ISSUED_DATE=None)
+        unrelated = permit(_id=5, PERMIT_NUM="26 000005 ALT", PERMIT_TYPE="Building Additions/Alterations",
+                           WORK="New Construction", DESCRIPTION="Near a demolished building")
+        result = salvage.recent_permits([revised, permit(), interior, stale, unrelated], self.today)
+        self.assertEqual([(row["_id"], date.isoformat()) for row, _, date in result],
+                         [(2, "2026-12-04"), (3, "2026-12-03")])
+
+    def test_public_record_keeps_cues_and_omits_private_contact_text(self):
+        point = {"ADDRESS_FULL": "12 Example St", "WARD_NAME": "Ward A",
+                 "geometry": '{"type":"Point","coordinates":[-79.4,43.7]}'}
+        row = permit(BUILDER_NAME="Example Demolition Ltd.",
+                     DESCRIPTION="Remove brick wall to build a new house. Call 416-555-0100.",
+                     PROPOSED_USE="House with a garden suite", PRIVATE_NOTES="Hidden")
+        record = salvage.public_record(row, "12 EXAMPLE ST", self.today, point)
+        self.assertEqual(record["stage"], "issued")
+        self.assertEqual(record["builder"], "Example Demolition Ltd.")
+        self.assertEqual(record["purpose"], "New construction")
+        self.assertTrue(record["masonry_mentioned"])
+        self.assertNotIn("416", str(record))
+        self.assertNotIn("Hidden", str(record))
+        query = parse_qs(urlparse(record["street_view"]).query)
+        self.assertEqual(query["map_action"], ["pano"])
+        self.assertEqual(query["viewpoint"], ["43.700000,-79.400000"])
+
+    def test_unmatched_address_and_person_name_are_not_published_as_a_pin_or_company(self):
+        point = {"ADDRESS_FULL": "12 Example St W", "WARD_NAME": "Ward B",
+                 "geometry": '{"type":"Point","coordinates":[-79.4,43.7]}'}
+        record = salvage.public_record(permit(BUILDER_NAME="Jane Example", PROPOSED_USE="Demo - NH"),
+                                       "12 EXAMPLE ST E", self.today, point)
+        self.assertIsNone(record["street_view"])
+        self.assertIsNone(record["latitude"])
+        self.assertIsNone(record["builder"])
+        self.assertIsNone(record["proposed_use"])
+        self.assertIn("12+EXAMPLE+ST+E", record["maps"])
+
+    def test_feed_only_includes_recent_issued_permits(self):
+        rows = [
+            salvage.public_record(permit(), "12 EXAMPLE ST", self.today, {}),
+            salvage.public_record(permit(ISSUED_DATE=None, STATUS="Under Review"), "20 EXAMPLE ST", self.today, {}),
+            salvage.public_record(permit(ISSUED_DATE="2026-11-01"), "30 EXAMPLE ST", self.today, {}),
+        ]
+        feed = ElementTree.fromstring(salvage.issued_feed({"today": self.today.isoformat(), "records": rows},
+                                                         "https://example.org"))
+        self.assertEqual([item.findtext("title") for item in feed.findall("./channel/item")],
+                         ["12 EXAMPLE ST — Demolition"])
