@@ -10,7 +10,7 @@
   of the City of Toronto.</p>
 
 <h2 id="method">How detection works</h2>
-<p>Every day the project downloads six public datasets: the City's live application feed, the
+<p>The daily refresh downloads six public datasets: the City's live application feed, the
   historical development applications file, the apartment building registry, building permits, the
   subsidized housing list, and the City's register of approved rental demolitions. Addresses are
   normalised and matched across them.</p>
@@ -58,20 +58,24 @@
 <h2 id="privacy">Privacy</h2>
 <ul>
   <li>No accounts, no analytics, no advertising, no tracking scripts.</li>
-  <li>No cookie is set for ordinary visitors. The operator interface sets one session cookie.</li>
+  <li>No cookie is set for ordinary visitors.{% if not static_release %} The operator interface sets one session cookie.{% endif %}</li>
   <li>Email alerts are not enabled in this release, so no email address is collected.</li>
-  <li>Server logs record IP address, path and time for operations and abuse prevention. They are
-    kept for a short period and are not shared.</li>
+  <li>The hosting provider processes network information such as IP addresses to deliver the site
+    and protect it from abuse.</li>
   <li>The map loads tiles from OpenFreeMap, which receives your IP address as any map provider
     would. Everything else is served from this site.</li>
-  <li>Uploaded evidence documents are private to the operator until a review is published.</li>
+  {% if static_release %}<li>The public release has no document uploads or operator login.
+    Manual review and email subscriptions are planned for Phase 2.</li>
+  {% else %}<li>Uploaded evidence documents are private to the operator until a review is published.</li>{% endif %}
 </ul>
 
 <h2 id="corrections">Corrections</h2>
-<p>If an address is wrong, a level overstates what is known, or a record is missing, write to
-  <a href="mailto:{{ contact }}">{{ contact }}</a> with the address and a link. Corrections are
+<p>If an address is wrong, a level overstates what is known, or a record is missing,
+  {% if '@' in contact %}write to <a href="mailto:{{ contact }}">{{ contact }}</a>{% else %}
+  <a href="https://github.com/timpowellgit/demolition-watch/issues">report it in the project issue tracker</a>{% endif %}
+  with the address and a link. {% if not static_release %}Corrections are
   recorded as new reviews; earlier decisions are kept rather than edited, so the history stays
-  auditable.</p>
+  auditable.{% else %}The first release publishes automatic flags; reviewed confirmation is a later phase.{% endif %}</p>
 
 <h2 id="licence">Licence and attribution</h2>
 <p>Application, permit, registry and demolition data are published by the City of Toronto under the
@@ -79,5 +83,5 @@
   Toronto</a>. Map data © OpenStreetMap contributors.</p>
 <p>The source code is at
   <a href="https://github.com/timpowellgit/demolition-watch" rel="external">github.com/timpowellgit/demolition-watch</a>.
-  The code licence is stated in that repository.</p>
+  A code licence has not yet been selected.</p>
 {% endblock %}

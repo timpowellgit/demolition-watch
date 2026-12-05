@@ -1,0 +1,202 @@
+"""Build the public, read-only release. No server or private files are deployed."""
+
+from __future__ import annotations
+
+import datetime
+import email.utils
+import html
+import json
+import pathlib
+import shutil
+from types import SimpleNamespace
+from urllib.parse import urlsplit
+
+import psycopg
+
+from demolition_watch import config
+from demolition_watch.notify import service as notify_service
+from demolition_watch.sources import catalog
+from demolition_watch.web import queries
+from demolition_watch.web.templating import BASE_DIR, LEVEL_NAMES, slugify, templates
+
+MAX_FILES = 20_000
+MAX_FILE_BYTES = 25 * 1024 * 1024
+
+
+def _json(value: object) -> str:
+    return json.dumps(value, ensure_ascii=False, default=str, separators=(",", ":"))
+
+
+def source_status(conn: psycopg.Connection, max_age_hours: float) -> dict:
+    """Require every configured source, not just one recent successful source."""
+    with conn.cursor() as cursor:
+        cursor.execute(
+            "select distinct on (source) source, status, finished_at "
+            "from ingestion_run where source = any(%s) order by source, id desc",
+            (list(catalog.DATASET_ORDER),),
+        )
+        rows = {row["source"]: row for row in cursor.fetchall()}
+    conn.rollback()
+    now = datetime.datetime.now(datetime.UTC)
+    for source in catalog.DATASET_ORDER:
+        row = rows.get(source)
+        if not row or row["status"] != "succeeded" or not row["finished_at"]:
+            raise ValueError(f"Cannot publish: {source} has no successful latest run")
+        if (now - row["finished_at"]).total_seconds() > max_age_hours * 3600:
+            raise ValueError(f"Cannot publish: {source} is older than {max_age_hours:g} hours")
+    return {
+        "generated_at": now.isoformat(),
+        "data_as_of": min(row["finished_at"] for row in rows.values()).isoformat(),
+        "sources": {key: row["finished_at"].isoformat() for key, row in rows.items()},
+    }
+
+
+def public_index(conn: psycopg.Connection) -> list[dict]:
+    """Explicit public fields only; never export whole tables or SELECT * to JSON."""
+    with conn.cursor() as cursor:
+        cursor.execute(
+            """
+            select p.id, p.display_address, p.ward_name, p.latitude, p.longitude,
+                   bool_or(pl.entity_type = 'demolition_approval') as approved,
+                   coalesce(jsonb_agg(distinct jsonb_build_object(
+                       'number', a.application_number, 'level', coalesce(ca.evidence_level, 1),
+                       'year', extract(year from a.submitted_at)::int,
+                       'status', a.status, 'submitted', a.submitted_at
+                   )) filter (where a.id is not null), '[]'::jsonb) as applications
+            from property p
+            join property_link pl on pl.property_id = p.id
+                and pl.entity_type in ('application', 'demolition_approval')
+            left join application a on pl.entity_type = 'application' and a.id = pl.entity_id
+            left join candidate_assessment ca on ca.application_id = a.id and ca.is_current
+            group by p.id order by p.id
+            """
+        )
+        rows = cursor.fetchall()
+    conn.rollback()
+    for row in rows:
+        row["url"] = f"/property/{row['id']}/{slugify(row['display_address'])}"
+        row["level"] = 3 if row["approved"] else max(
+            (app["level"] for app in row["applications"]), default=1
+        )
+    return rows
+
+
+def validate_assets(output: pathlib.Path) -> dict:
+    files = [path for path in output.rglob("*") if path.is_file()]
+    if len(files) > MAX_FILES:
+        raise ValueError(f"Export has {len(files)} files; free hosting limit is {MAX_FILES}")
+    for path in files:
+        if path.stat().st_size > MAX_FILE_BYTES:
+            raise ValueError(f"Asset exceeds the free hosting size limit: {path.relative_to(output)}")
+    return {"files": len(files), "bytes": sum(path.stat().st_size for path in files)}
+
+
+def export_site(output: pathlib.Path, *, max_age_hours: float = 36, limit: int | None = None) -> dict:
+    """Render a fresh directory. A limited export is a local preview, never deploy it."""
+    origin = urlsplit(config.SITE_URL)
+    if origin.scheme not in ("http", "https") or not origin.netloc or origin.path not in ("", "/"):
+        raise ValueError("SITE_URL must be an absolute HTTP(S) origin without a path")
+    if origin.username or origin.password or origin.query or origin.fragment:
+        raise ValueError("SITE_URL cannot contain credentials, a query, or a fragment")
+    output = output.resolve()
+    if output.exists() and any(output.iterdir()):
+        raise ValueError("Export directory must be empty; choose a new directory")
+
+    conn = queries.connect()
+    try:
+        # Queries may roll back between reads. Make every transaction read-only.
+        conn.execute("set default_transaction_read_only = on")
+        conn.commit()
+        status = source_status(conn, max_age_hours)
+        rows = public_index(conn)
+        if limit is not None:
+            rows = rows[:limit]
+        if not rows:
+            raise ValueError("Cannot publish an empty property dataset")
+        if len(rows) + 30 > MAX_FILES:
+            raise ValueError("Property pages exceed the free asset allowance; do not upgrade automatically")
+        output.mkdir(parents=True, exist_ok=True)
+        env = templates.env.overlay()
+        env.globals = dict(templates.env.globals)
+        env.globals.update(
+            static_release=True, email_enabled=False, site_url=config.SITE_URL,
+            data_as_of=status["data_as_of"],
+            url_for=lambda name, path: f"/static/{path.lstrip('/')}",
+        )
+
+        def write(path: str, content: str):
+            destination = output / path
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_text(content, encoding="utf-8")
+
+        def render(path: str, template: str, **context):
+            request = SimpleNamespace(url=SimpleNamespace(path="/" if path == "index.html" else "/" + path.removesuffix(".html")))
+            write(path, env.get_template(template).render(request=request, **context))
+
+        render("index.html", "index.html", stats=queries.overview(conn), candidates=queries.recent_candidates(conn))
+        render("search.html", "search.html", query="", results=[])
+        render("map.html", "map.html", years=queries.years_with_data(conn))
+        render("data.html", "data.html", dashboard=queries.dashboard(conn))
+        render("about.html", "about.html", contact=config.CONTACT or "the repository issue tracker")
+        render("404.html", "404.html")
+        sitemap = []
+        for index, row in enumerate(rows):
+            detail = queries.property_detail(conn, row["id"])
+            render(row["url"].lstrip("/") + ".html", "property.html", detail=detail,
+                   canonical_url=config.SITE_URL + row["url"], subscribed=None)
+            sitemap.append(f"<url><loc>{html.escape(config.SITE_URL + row['url'])}</loc></url>")
+            if (index + 1) % 2000 == 0:
+                print(f"exported {index + 1} property pages", flush=True)
+
+        search = [{key: row[key] for key in ("display_address", "ward_name", "url", "level", "applications")} for row in rows]
+        write("public/search.json", _json(search))
+        features = []
+        for row in rows:
+            if row["latitude"] is not None and row["longitude"] is not None:
+                features.append({
+                    "type": "Feature",
+                    "geometry": {"type": "Point", "coordinates": [float(row["longitude"]), float(row["latitude"])]},
+                    "properties": {"address": row["display_address"], "url": row["url"],
+                                   "level": row["level"], "approved": row["approved"],
+                                   "applications": row["applications"]},
+                })
+        write("public/map.json", _json({"type": "FeatureCollection", "features": features}))
+        write("public/status.json", _json({**status, "mode": "static", "properties": len(rows), "preview": limit is not None}))
+        write("robots.txt", f"User-agent: *\nAllow: /\nSitemap: {config.SITE_URL}/sitemap.xml\n")
+        write("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>'
+              '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + "".join(sitemap) + "</urlset>")
+        # RSS uses only public application/assessment fields, never delivery records.
+        items = []
+        published_ids = {row["id"] for row in rows}
+        for row in notify_service.recent_feed(conn, limit=50):
+            if row["property_id"] not in published_ids:
+                continue
+            url = f"{config.SITE_URL}/property/{row['property_id']}/{slugify(row['display_address'])}"
+            title = f"{row['display_address']} — {LEVEL_NAMES[row['evidence_level']]}"
+            if row["evidence_level"] == 2:
+                title += " (unverified)"
+            guid = f"{row['application_number']}-{row['assessed_at'].isoformat()}"
+            items.append(f"<item><title>{html.escape(title)}</title><link>{html.escape(url)}</link>"
+                         f'<guid isPermaLink="false">{html.escape(guid)}</guid>'
+                         f"<pubDate>{email.utils.format_datetime(row['assessed_at'])}</pubDate>"
+                         f"<description>{html.escape(row['reason'] or '')} "
+                         "An application is not an eviction notice.</description></item>")
+        write("feed.xml", '<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel>'
+              '<title>Demolition Watch</title><description>Toronto application flags, unverified unless stated.</description>'
+              f'<link>{html.escape(config.SITE_URL)}/</link>' + "".join(items) + "</channel></rss>")
+        shutil.copytree(BASE_DIR / "static", output / "static")
+        write("_headers", """/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: geolocation=(), microphone=(), camera=()
+  Content-Security-Policy: default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; img-src 'self' data: blob: https://tiles.openfreemap.org; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://tiles.openfreemap.org; worker-src 'self' blob:; font-src 'self'
+  Cache-Control: public, max-age=300
+/static/*
+  Cache-Control: public, max-age=3600
+/public/status.json
+  Cache-Control: no-store
+""")
+        return {**status, "properties": len(rows), **validate_assets(output)}
+    finally:
+        conn.close()

@@ -10,6 +10,7 @@
 <p class="small">
   {% if detail.property.ward_name %}{{ detail.property.ward_name }} · {% endif %}
   <span class="badge l{{ detail.level }}">{{ level_name(detail.level) }}</span>
+  {% if detail.level == 2 %}<strong> · Unverified automatic flag</strong>{% endif %}
 </p>
 
 <div class="notice">

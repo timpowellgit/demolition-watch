@@ -26,6 +26,14 @@
 
 <main id="main">
   <div class="wrap">
+    {% if static_release %}
+    <div class="notice" id="release-status" data-as-of="{{ data_as_of }}" role="status">
+      <p><strong>Automatic application flags; manual review is planned for Phase 2.</strong>
+        Possible displacement is unverified and may include projects that retain existing homes.
+        Data refreshed <time datetime="{{ data_as_of }}">{{ data_as_of[:16]|replace('T', ' ') }} UTC</time>.
+        <span id="freshness-warning"></span></p>
+    </div>
+    {% endif %}
     {% block content %}{% endblock %}
   </div>
 </main>
@@ -42,9 +50,10 @@
       Maps use OpenStreetMap data and OpenFreeMap tiles.</p>
     <p class="small">Version {{ version }} · <a href="/about#privacy">Privacy</a> ·
       <a href="/about#corrections">Corrections</a> · <a href="/feed.xml">RSS</a> ·
-      <a href="/healthz">status</a></p>
+      <a href="{{ '/public/status.json' if static_release else '/healthz' }}">status</a></p>
   </div>
 </footer>
+{% if static_release %}<script src="/static/public-data.js"></script>{% endif %}
 {% block body_extra %}{% endblock %}
 </body>
 </html>
