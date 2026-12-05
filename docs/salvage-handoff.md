@@ -2,6 +2,17 @@
 
 ## Latest checkpoint
 
+[PR 12](https://github.com/timpowellgit/demolition-watch/pull/12) passed the
+test and image checks and merged at `b73b627`. Its
+[publication run](https://github.com/timpowellgit/demolition-watch/actions/runs/47549825069)
+was pending behind the earlier full refresh at handoff. Start with those
+two runs and confirm whether the production page serves the new contact
+filter. The local preview at `http://localhost:8809/salvage` was browser
+tested for 11 filtered referrals over 90 days and a separate 361-record
+cleared list. The full export contained 748 salvage permit/address records,
+seven early planning leads, 36 RSS items and 16,314 total assets. The
+isolated suite ran 92 tests with four data-dependent skips.
+
 The public-record branch now wires active and cleared permits into the
 tracker, with a default filter for active leads. It shows the City closure
 date, reported floor area, scope, separate material mention types,
