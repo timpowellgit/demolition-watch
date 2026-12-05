@@ -113,7 +113,7 @@ def property_details(conn: psycopg.Connection, property_ids: list[int]) -> dict[
     with conn.cursor() as cursor:
         cursor.execute("select * from property where id = any(%s)", (property_ids,))
         details = {row['id']: {'property': row, 'applications': [], 'approvals': [],
-                              'buildings': [], 'events': [], 'level': 1}
+                              'buildings': [], 'events': []}
                    for row in cursor.fetchall()}
     if not details:
         conn.rollback()
@@ -188,8 +188,9 @@ def property_details(conn: psycopg.Connection, property_ids: list[int]) -> dict[
     conn.rollback()
 
     for detail in details.values():
-        levels = [row['evidence_level'] for row in detail['applications'] if row['evidence_level']]
-        detail['level'] = 3 if detail['approvals'] else (max(levels) if levels else 0)
+        detail['level'] = 3 if detail['approvals'] else max(
+            (application['evidence_level'] or 1 for application in detail['applications']), default=0
+        )
     return details
 
 
