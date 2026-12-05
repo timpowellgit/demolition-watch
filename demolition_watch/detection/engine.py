@@ -103,18 +103,29 @@ def _assess_one(
     return level, signals, reason, input_hash, source_refs
 
 
-def assess(conn: psycopg.Connection, *, limit: int | None = None) -> dict:
+def assess(
+    conn: psycopg.Connection,
+    *,
+    limit: int | None = None,
+    application_ids: list[int] | None = None,
+    commit: bool = True,
+) -> dict:
     """Recompute assessments; write only where the inputs changed."""
     evidence = _load_evidence(conn)
 
     with conn.cursor() as cursor:
         sql = (
             "select id, application_number, application_code, application_type, description, "
-            "submitted_at, ward_name, aic_url from application order by id"
+            "submitted_at, ward_name, aic_url from application"
         )
+        params: list = []
+        if application_ids is not None:
+            sql += " where id = any(%s)"
+            params.append(application_ids)
+        sql += " order by id"
         if limit:
             sql += f" limit {int(limit)}"
-        cursor.execute(sql)
+        cursor.execute(sql, params)
         applications = cursor.fetchall()
 
     with conn.cursor() as cursor:
@@ -169,7 +180,8 @@ def assess(conn: psycopg.Connection, *, limit: int | None = None) -> dict:
                 "on conflict (application_id, input_hash) do nothing",
                 inserts,
             )
-    conn.commit()
+    if commit:
+        conn.commit()
 
     return {
         "applications": len(applications),

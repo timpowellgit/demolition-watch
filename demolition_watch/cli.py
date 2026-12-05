@@ -13,6 +13,7 @@ import sys
 
 from demolition_watch import config, db
 from demolition_watch.detection import engine
+from demolition_watch.detection.evaluate import evaluate
 from demolition_watch.ingest import runner
 from demolition_watch.sources import catalog
 
@@ -106,6 +107,19 @@ def command_candidates(args: argparse.Namespace) -> int:
     return 0
 
 
+def command_evaluate() -> int:
+    conn = db.connect("app")
+    try:
+        result = evaluate(conn)
+    finally:
+        conn.close()
+    print(f"approved demolitions:            {result['approvals']}")
+    print(f"recall, evidence as of approval: {result['recall_as_of_approval']:.1%}")
+    print(f"recall, today's data:            {result['recall_current_data']:.1%}")
+    print(f"only detectable with later data: {result['only_detectable_with_later_data']}")
+    return 0
+
+
 def _masked_database_url(url: str) -> str:
     if "@" in url and "//" in url:
         scheme, rest = url.split("//", 1)
@@ -133,6 +147,10 @@ def main(argv: list[str] | None = None) -> int:
     candidates_parser.add_argument("--limit", type=int, default=25)
     candidates_parser.add_argument("--min-level", type=int, default=2, choices=(1, 2, 3))
 
+    subparsers.add_parser(
+        "evaluate", help="temporal-leakage audit against the approved register"
+    )
+
     subparsers.add_parser("stats", help="row counts and recent runs")
 
     args = parser.parse_args(argv)
@@ -144,6 +162,8 @@ def main(argv: list[str] | None = None) -> int:
         return command_assess(args)
     if args.command == "candidates":
         return command_candidates(args)
+    if args.command == "evaluate":
+        return command_evaluate()
     return command_stats()
 
 
