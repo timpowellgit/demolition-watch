@@ -72,6 +72,15 @@ PERMIT_FIELDS = (
     "STATUS",
 )
 
+# CKAN package slugs, used only to ask the City when a dataset last changed.
+PACKAGE_SLUGS = {
+    "development_applications": "development-applications",
+    "rentsafe_buildings": "apartment-building-registration",
+    "rental_demolition_approvals": "demolition-and-replacement-of-rental-housing-units",
+    "subsidized_housing": "subsidized-housing-listings",
+}
+PERMIT_PACKAGES = ("building-permits-active-permits", "building-permits-cleared-permits")
+
 DATASETS = {
     "aic_applications": Dataset(
         key="aic_applications",

@@ -12,6 +12,8 @@ from demolition_watch import config
 
 RETRY_STATUS = {404, 429, 500, 502, 503, 504}
 MIN_INTERVAL_SECONDS = 1.0
+REQUEST_TIMEOUT = 120
+REQUEST_ATTEMPTS = 3
 _last_request_at = 0.0
 
 
@@ -23,7 +25,7 @@ def _wait() -> None:
     _last_request_at = time.monotonic()
 
 
-def get_bytes(url: str, attempts: int = 4, timeout: int = 300) -> bytes:
+def get_bytes(url: str, attempts: int = REQUEST_ATTEMPTS, timeout: int = REQUEST_TIMEOUT) -> bytes:
     """Fetch *url*, retrying transient failures. Never spoofs a browser."""
     last_error: Exception | None = None
     for attempt in range(attempts):
@@ -42,7 +44,7 @@ def get_bytes(url: str, attempts: int = 4, timeout: int = 300) -> bytes:
     raise RuntimeError(f"failed to download {url}") from last_error
 
 
-def get_json(url: str, attempts: int = 4, timeout: int = 300) -> dict:
+def get_json(url: str, attempts: int = REQUEST_ATTEMPTS, timeout: int = REQUEST_TIMEOUT) -> dict:
     return json.loads(get_bytes(url, attempts=attempts, timeout=timeout))
 
 

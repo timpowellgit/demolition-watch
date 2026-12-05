@@ -31,6 +31,7 @@ class Snapshot:
     byte_size: int
     row_count: int
     retrieved_at: datetime.datetime
+    source_version: str | None = None
 
 
 def _utcnow() -> datetime.datetime:
@@ -96,6 +97,33 @@ def _filtered_rows(resource_id: str, filters: dict, fields: tuple[str, ...]) -> 
             return rows
 
 
+def _ckan_version(package: str) -> str | None:
+    result = http.get_json(
+        http.ckan_url("package_show", {"id": package}), attempts=1, timeout=30
+    )
+    data = result.get("result") or {}
+    value = data.get("last_refreshed") or data.get("metadata_modified")
+    return str(value) if value else None
+
+
+def feed_version(source: str) -> str | None:
+    """Ask the City when this dataset last changed. None means "unknown"."""
+    try:
+        if source == "aic_applications":
+            meta = catalog.AIC_LAYER.split("/query")[0] + "?f=json"
+            data = http.get_json(meta, attempts=2, timeout=30)
+            info = data.get("editingInfo") or {}
+            value = info.get("lastEditDate") or data.get("lastEditDate")
+            return str(value) if value else None
+        if source == "multi_unit_permits":
+            parts = [_ckan_version(name) for name in catalog.PERMIT_PACKAGES]
+            return "|".join(part or "" for part in parts) if any(parts) else None
+        package = catalog.PACKAGE_SLUGS.get(source)
+        return _ckan_version(package) if package else None
+    except (OSError, RuntimeError, ValueError, KeyError):
+        return None
+
+
 def collect_rows(source: str) -> list[dict]:
     """Download every row for *source*. Read-only public endpoints only."""
     if source == "aic_applications":
@@ -143,7 +171,9 @@ def _existing_copy(source: str, sha: str, size: int) -> pathlib.Path | None:
     return None
 
 
-def write_snapshot(source: str, rows: list[dict], url: str) -> Snapshot:
+def write_snapshot(
+    source: str, rows: list[dict], url: str, *, version: str | None = None
+) -> Snapshot:
     retrieved_at = _utcnow()
     directory = config.SNAPSHOT_DIR / source / retrieved_at.strftime("%Y-%m-%d")
     directory.mkdir(parents=True, exist_ok=True)
@@ -175,6 +205,7 @@ def write_snapshot(source: str, rows: list[dict], url: str) -> Snapshot:
         byte_size=len(body),
         row_count=len(rows),
         retrieved_at=retrieved_at,
+        source_version=version,
     )
 
 
@@ -212,11 +243,11 @@ def _count_rows(path: pathlib.Path) -> int:
         return max(sum(1 for _ in handle) - 1, 0)
 
 
-def acquire(source: str, refresh: bool) -> Snapshot:
+def acquire(source: str, refresh: bool, version: str | None = None) -> Snapshot:
     """Fetch *source*, unless a snapshot from today can be reused."""
     if not refresh:
         existing = latest_local_snapshot(source)
         if existing is not None:
-            return existing
+            return dataclasses.replace(existing, source_version=version)
     rows = collect_rows(source)
-    return write_snapshot(source, rows, catalog.DATASETS[source].url)
+    return write_snapshot(source, rows, catalog.DATASETS[source].url, version=version)

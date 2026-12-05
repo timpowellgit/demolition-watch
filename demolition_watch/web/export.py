@@ -41,7 +41,7 @@ def source_status(conn: psycopg.Connection, max_age_hours: float) -> dict:
     now = datetime.datetime.now(datetime.UTC)
     for source in catalog.DATASET_ORDER:
         row = rows.get(source)
-        if not row or row["status"] != "succeeded" or not row["finished_at"]:
+        if not row or row["status"] not in ("succeeded", "skipped") or not row["finished_at"]:
             raise ValueError(f"Cannot publish: {source} has no successful latest run")
         if (now - row["finished_at"]).total_seconds() > max_age_hours * 3600:
             raise ValueError(f"Cannot publish: {source} is older than {max_age_hours:g} hours")

@@ -120,17 +120,38 @@ def _record_snapshot(conn: psycopg.Connection, snapshot: fetch.Snapshot) -> int:
         return cursor.fetchone()[0]
 
 
+def _last_loaded_version(conn: psycopg.Connection, source: str) -> str | None:
+    with conn.cursor() as cursor:
+        cursor.execute("select version from source_version where source = %s", (source,))
+        row = cursor.fetchone()
+    return row[0] if row else None
+
+
+def _remember_version(conn: psycopg.Connection, source: str, version: str | None) -> None:
+    if not version:
+        return
+    with conn.cursor() as cursor:
+        cursor.execute(
+            "insert into source_version (source, version) values (%s, %s) "
+            "on conflict (source) do update set version = excluded.version, checked_at = now()",
+            (source, version),
+        )
+    conn.commit()
+
+
 def run_source(conn: psycopg.Connection, source: str, *, refresh: bool,
-               reuse_unchanged: bool = False) -> SourceResult:
+               reuse_unchanged: bool = False,
+               version: str | None = None) -> SourceResult:
     run_id = _start_run(conn, source, catalog.DATASETS[source].url)
     try:
-        snapshot = fetch.acquire(source, refresh)
+        snapshot = fetch.acquire(source, refresh, version)
         rows = fetch.read_snapshot(snapshot)
         snapshot_id = _record_snapshot(conn, snapshot)
         fingerprint = loader_fingerprint()
         reused = reuse_unchanged and reusable_import(conn, source, snapshot_id, fingerprint)
         written = 0 if reused else loaders.LOADERS[source](conn, rows, run_id)
         conn.commit()
+        _remember_version(conn, source, version)
         _finish_run(
             conn,
             run_id,
@@ -159,12 +180,23 @@ def run(
     *,
     refresh: bool = False,
     reuse_unchanged: bool = False,
+    force: bool = False,
 ) -> list[SourceResult]:
     conn = db.connect("app")
     try:
         results = []
         for source in sources or list(catalog.DATASET_ORDER):
-            result = run_source(conn, source, refresh=refresh, reuse_unchanged=reuse_unchanged)
+            version = None if force else fetch.feed_version(source)
+            if version and _last_loaded_version(conn, source) == version:
+                run_id = _start_run(conn, source, catalog.DATASETS[source].url)
+                _finish_run(conn, run_id, status="skipped",
+                            detail=f"unchanged ({version})")
+                result = SourceResult(source=source, status="skipped", detail=version)
+                results.append(result)
+                print(f"{'skipped':<9} {source:<28} unchanged")
+                continue
+            result = run_source(conn, source, refresh=refresh,
+                                reuse_unchanged=reuse_unchanged, version=version)
             results.append(result)
             summary = (
                 f"{result.status:<9} {source:<28} "

@@ -239,7 +239,7 @@ def create_app() -> FastAPI:
             with conn.cursor() as cursor:
                 cursor.execute(
                     "select max(finished_at) as last_ingest from ingestion_run "
-                    "where status = 'succeeded'"
+                    "where status in ('succeeded', 'skipped')"
                 )
                 finished = cursor.fetchone()["last_ingest"]
         except Exception:  # noqa: BLE001
