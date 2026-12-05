@@ -36,7 +36,8 @@
     "evidence_date": "2024-11-22",
     "verified": "2026-12-05",
     "permits": {
-      "25 167778 DEM": "33 HENNING AVE"
+      "25 167778 DEM": "33 HENNING AVE",
+      "25 167823 DEM": "35 HENNING AVE"
     },
     "type": "named"
   },
@@ -64,7 +65,7 @@
     "business": "TVM Plex Inc.",
     "phone": "+1-416-256-4394",
     "website": "https://www.tvm.ca/contact",
-    "evidence": "https://www.tvm.ca/residential/cities/toronto",
+    "evidence": "https://www.tvm.ca/properties?view=static",
     "address_evidence": "https://open.toronto.ca/dataset/building-permits-active-permits/",
     "evidence_label": "TVM residential index · 344 Pleasant",
     "evidence_date": "2026-12-05",
@@ -80,13 +81,145 @@
     "business": "TVM Plex Inc.",
     "phone": "+1-416-256-4394",
     "website": "https://www.tvm.ca/contact",
-    "evidence": "https://www.tvm.ca/residential/cities/toronto",
+    "evidence": "https://www.tvm.ca/properties?view=static",
     "address_evidence": "https://open.toronto.ca/dataset/building-permits-active-permits/",
     "evidence_label": "TVM residential index · 382 Drewry",
     "evidence_date": "2026-12-05",
     "verified": "2026-12-05",
     "permits": {
       "26 229222 DEM": "382 DREWRY AVE"
+    }
+  },
+  {
+    "project": "721 Royal York Road secondary school demolition",
+    "type": "named",
+    "role": "Awarded prime contractor for demolition",
+    "business": "Pre-Eng Contracting Ltd.",
+    "phone": "+1-905-738-6866",
+    "email": "info@pre-eng.com",
+    "website": "https://pre-eng.com/",
+    "contact_source": "https://www.tdsb.on.ca/portals/0/aboutus/facilityservices/docs/GSCSA_Letter_to_Neighbors.pdf#page=1",
+    "evidence": "https://tcdsb.bidsandtenders.ca/Module/Tenders/en/Tender/Detail/799e51df-6c36-4ea6-9dea-e5c600f3b1d7#Awarded",
+    "address_evidence": "https://ckan0.cf.opendata.inter.prod-toronto.ca/api/3/action/datastore_search?resource_id=6d0229af-bc54-46de-9c2b-26759b01dd05&filters=%7B%22PERMIT_NUM%22%3A%5B%2225+261592+DEM%22%5D%7D&fields=PERMIT_NUM%2CSTREET_NUM%2CSTREET_NAME%2CSTREET_TYPE%2CAPPLICATION_DATE%2CISSUED_DATE%2CSTATUS%2CBUILDER_NAME",
+    "evidence_label": "TCDSB award T-004-27",
+    "evidence_date": "2026-11-23",
+    "awarded_on": "2026-11-23",
+    "verified": "2026-12-05",
+    "permits": {
+      "25 261592 DEM": "721 ROYAL YORK RD"
+    }
+  },
+  {
+    "project": "334 Moore Park Avenue multiplex",
+    "type": "named",
+    "role": "Permit-listed builder office",
+    "business": "TVM Plex Inc.",
+    "phone": "+1-416-256-4394",
+    "website": "https://www.tvm.ca/contact",
+    "evidence": "https://ckan0.cf.opendata.inter.prod-toronto.ca/api/3/action/datastore_search?resource_id=6d0229af-bc54-46de-9c2b-26759b01dd05&filters=%7B%22PERMIT_NUM%22%3A%5B%2226+274854+DEM%22%5D%7D&fields=PERMIT_NUM%2CSTREET_NUM%2CSTREET_NAME%2CSTREET_TYPE%2CAPPLICATION_DATE%2CISSUED_DATE%2CSTATUS%2CBUILDER_NAME%2CDESCRIPTION",
+    "address_evidence": "https://www.tvm.ca/properties?view=static",
+    "evidence_label": "Toronto Building permit 26 274854 DEM",
+    "evidence_date": "2026-11-25",
+    "verified": "2026-12-05",
+    "permits": {
+      "26 274854 DEM": "334 MOORE PARK AVE"
+    }
+  },
+  {
+    "project": "95 St. Joseph Street redevelopment",
+    "type": "named",
+    "role": "Developer office",
+    "business": "The Daniels Corporation",
+    "phone": "+1-416-598-2129",
+    "email": "info@danielscorp.com",
+    "website": "https://danielshomes.ca/contact-us/",
+    "evidence": "https://www.toronto.ca/legdocs/mmis/2024/te/bgrd/backgroundfile-250638.pdf#page=1",
+    "address_evidence": "https://ckan0.cf.opendata.inter.prod-toronto.ca/api/3/action/datastore_search?resource_id=6d0229af-bc54-46de-9c2b-26759b01dd05&filters=%7B%22PERMIT_NUM%22%3A%5B%2223+170151+DEM%22%5D%7D&fields=PERMIT_NUM%2CSTREET_NUM%2CSTREET_NAME%2CSTREET_TYPE%2CAPPLICATION_DATE%2CISSUED_DATE%2CSTATUS%2CBUILDER_NAME",
+    "evidence_label": "Toronto construction staging report",
+    "evidence_date": "2024-11-15",
+    "verified": "2026-12-05",
+    "permits": {
+      "23 170151 DEM": "95 ST JOSEPH ST"
+    }
+  },
+  {
+    "project": "Lawrence Heights revitalization",
+    "type": "agency",
+    "role": "Revitalization project office",
+    "business": "Toronto Community Housing",
+    "phone": "+1-416-981-5626",
+    "email": "LawrenceHeights@torontohousing.ca",
+    "website": "https://torontohousing.ca/building-construction-and-revitalization/revitalization/lawrence-heights",
+    "evidence": "https://www.toronto.ca/legdocs/mmis/2025/ny/bgrd/backgroundfile-256351.pdf#page=2",
+    "address_evidence": "https://ckan0.cf.opendata.inter.prod-toronto.ca/api/3/action/datastore_search?resource_id=6d0229af-bc54-46de-9c2b-26759b01dd05&filters=%7B%22PERMIT_NUM%22%3A%5B%2226+275027+DEM%22%5D%7D&fields=PERMIT_NUM%2CSTREET_NUM%2CSTREET_NAME%2CSTREET_TYPE%2CAPPLICATION_DATE%2CISSUED_DATE%2CSTATUS%2CBUILDER_NAME",
+    "evidence_label": "Toronto report on Lawrence Heights redevelopment",
+    "evidence_date": "2025-06-10",
+    "verified": "2026-12-05",
+    "permits": {
+      "26 275027 DEM": "1-87 BREDONHILL CRT"
+    }
+  },
+  {
+    "project": "5300 Yonge Street redevelopment",
+    "type": "named",
+    "role": "Developer office",
+    "business": "Mirabella Development Corporation",
+    "phone": "+1-416-961-8008",
+    "website": "https://mirabelladevelopments.ca/contact/",
+    "evidence": "https://mirabelladevelopments.ca/projects/",
+    "address_evidence": "https://www.toronto.ca/legdocs/mmis/2023/ny/bgrd/backgroundfile-240285.pdf#page=12",
+    "evidence_label": "Mirabella portfolio and Toronto planning file 22 207259 NNY 18 OZ",
+    "evidence_date": "2023-10-16",
+    "verified": "2026-12-05",
+    "permits": {
+      "26 275520 DEM": "5294-5304 YONGE ST"
+    }
+  },
+  {
+    "project": "21–25 Imperial Street rental development",
+    "type": "named",
+    "role": "Development partner office",
+    "business": "Deveraux Group",
+    "phone": "+1-306-522-5556",
+    "website": "https://deveraux.ca/contact-us/",
+    "evidence": "https://deveraux.ca/resident-and-deveraux-group-announce-partnership-to-develop-purpose-built-rental-community-in-midtown-toronto/",
+    "address_evidence": "https://secure.toronto.ca/nm/api/individual/notice/7417.do",
+    "evidence_label": "Resident and Deveraux partnership announcement",
+    "evidence_date": "2026-04-24",
+    "verified": "2026-12-05",
+    "permits": {
+      "26 127220 DEM": "21 IMPERIAL ST",
+      "26 130511 DEM": "25 IMPERIAL ST"
+    }
+  },
+  {
+    "project": "975 Dovercourt Road redevelopment",
+    "type": "named",
+    "role": "Permit-listed builder office",
+    "business": "FoxyHomes by PCM Inc.",
+    "evidence": "https://ckan0.cf.opendata.inter.prod-toronto.ca/api/3/action/datastore_search?resource_id=6d0229af-bc54-46de-9c2b-26759b01dd05&filters=%7B%22PERMIT_NUM%22%3A%5B%2226+273698+DEM%22%5D%7D&fields=PERMIT_NUM%2CSTREET_NUM%2CSTREET_NAME%2CSTREET_TYPE%2CAPPLICATION_DATE%2CISSUED_DATE%2CSTATUS%2CBUILDER_NAME",
+    "evidence_label": "Toronto Building permit 26 273698 DEM",
+    "evidence_date": "2026-11-23",
+    "verified": "2026-12-05",
+    "permits": {
+      "26 273698 DEM": "975 DOVERCOURT RD"
+    },
+    "form": "https://www.foxyhome.com/about-us"
+  },
+  {
+    "project": "Swansea Mews redevelopment",
+    "type": "agency",
+    "role": "Revitalization project office",
+    "business": "Toronto Community Housing",
+    "phone": "+1-647-654-8639",
+    "email": "swansea.mews@torontohousing.ca",
+    "website": "https://torontohousing.ca/building-construction-and-revitalization/revitalization/swansea-mews-0",
+    "evidence": "https://secure.toronto.ca/council/agenda-item.do?item=2026.PH28.3",
+    "evidence_label": "Toronto Council PH28.3",
+    "evidence_date": "2026-03-26",
+    "verified": "2026-12-05",
+    "permits": {
+      "26 135121 DEM": "21 WINDERMERE AVE"
     }
   }
 ]
