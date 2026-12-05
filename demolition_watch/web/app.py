@@ -15,7 +15,12 @@ from fastapi.responses import (
 )
 from fastapi.staticfiles import StaticFiles
 
+import datetime
+import email.utils
+import html
+
 from demolition_watch import __version__, config
+from demolition_watch.notify import service as notify_service
 from demolition_watch.web import queries, session
 from demolition_watch.web.admin import router as admin_router
 from demolition_watch.web.subscribe import router as subscribe_router
@@ -163,11 +168,39 @@ def create_app() -> FastAPI:
             return JSONResponse({"ok": False, "database": "down"}, status_code=503)
         return JSONResponse({"ok": True, "database": "up", "version": __version__})
 
+    @app.get("/feed.xml")
+    def feed(conn: psycopg.Connection = Depends(get_conn)):
+        items = []
+        for row in notify_service.recent_feed(conn, limit=50):
+            url = f"{config.SITE_URL}/property/{row['property_id']}/{slugify(row['display_address'] or '')}"
+            published = email.utils.format_datetime(row["assessed_at"])
+            title = f"{LEVEL_NAMES.get(row['evidence_level'], 'Update')}: {row['display_address'] or 'Toronto'}"
+            items.append(
+                "<item>"
+                f"<title>{html.escape(title)}</title>"
+                f"<link>{html.escape(url)}</link>"
+                f"<guid isPermaLink=\"false\">assessment-{row['assessed_at'].timestamp():.0f}-{row['property_id']}</guid>"
+                f"<pubDate>{published}</pubDate>"
+                f"<description>{html.escape(row['reason'] or '')}</description>"
+                "</item>"
+            )
+        body = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<rss version="2.0"><channel>'
+            "<title>Demolition Watch</title>"
+            f"<link>{config.SITE_URL}/</link>"
+            "<description>Development applications at Toronto rental addresses, with evidence.</description>"
+            + "".join(items)
+            + "</channel></rss>"
+        )
+        return Response(content=body, media_type="application/rss+xml")
+
     @app.get("/robots.txt", response_class=PlainTextResponse)
     def robots():
         return (
             "User-agent: *\nAllow: /\n"
             f"Sitemap: {config.SITE_URL}/sitemap.xml\n"
+            f"Feed: {config.SITE_URL}/feed.xml\n"
         )
 
     @app.get("/sitemap.xml")

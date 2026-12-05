@@ -15,6 +15,7 @@ from demolition_watch import config, db
 from demolition_watch.detection import engine
 from demolition_watch.detection.evaluate import evaluate
 from demolition_watch.ingest import runner
+from demolition_watch.notify import service as notify_service
 from demolition_watch.sources import catalog
 
 TABLES = (
@@ -120,6 +121,18 @@ def command_evaluate() -> int:
     return 0
 
 
+def command_notify(args: argparse.Namespace) -> int:
+    conn = db.connect("app")
+    try:
+        created = notify_service.dispatch(conn, send=not args.dry_run)
+    finally:
+        conn.close()
+    for item in created:
+        print(f"{item['kind']:<20} {item['to']:<30} {item['subject']}")
+    print(f"{len(created)} notification(s){' (dry run, nothing sent)' if args.dry_run else ''}")
+    return 0
+
+
 def command_admin_password() -> int:
     import getpass
 
@@ -186,6 +199,11 @@ def main(argv: list[str] | None = None) -> int:
         "evaluate", help="temporal-leakage audit against the approved register"
     )
 
+    notify_parser = subparsers.add_parser(
+        "notify", help="send pending subscriber notifications"
+    )
+    notify_parser.add_argument("--dry-run", action="store_true")
+
     subparsers.add_parser(
         "admin-password", help="print a hash for DW_ADMIN_PASSWORD_HASH"
     )
@@ -211,6 +229,8 @@ def main(argv: list[str] | None = None) -> int:
         return command_serve(args)
     if args.command == "admin-password":
         return command_admin_password()
+    if args.command == "notify":
+        return command_notify(args)
     return command_stats()
 
 
