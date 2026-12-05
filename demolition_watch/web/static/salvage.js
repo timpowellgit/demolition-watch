@@ -98,6 +98,7 @@
     if (mode === "demolition") {
       return record.roles.some(role => role.includes("demolition contractor"));
     }
+    if (mode === "prime") return record.roles.includes("awarded prime contractor for demolition");
     if (mode === "office") {
       return record.roles.some(role =>
         role.includes("developer") || role.includes("applicant") || role.includes("office"));

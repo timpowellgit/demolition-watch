@@ -154,6 +154,16 @@ class SalvageTest(unittest.TestCase):
         self.assertEqual(record["contact_types"], ["named"])
         self.assertEqual(record["project_name"], "Viewmount and Romar development")
 
+    def test_public_award_adds_activity_without_changing_permit_issuance(self):
+        record = {"address": "721 ROYAL YORK RD", "number": "25 261592 DEM",
+                  "stage": "issued", "issued": "2026-01-06", "activity": "2026-01-06"}
+        closed = {**record, "stage": "cleared"}
+        salvage.attach_project_contacts([record, closed])
+        self.assertEqual(record["contact_roles"], ["awarded prime contractor for demolition"])
+        self.assertEqual(record["demolition_awarded"], "2026-11-23")
+        self.assertEqual(record["issued"], "2026-01-06")
+        self.assertNotIn("demolition_awarded", closed)
+
     def test_mississauga_demolition_maps_with_coordinates(self):
         record = salvage.mississauga_record({
             "BP_NO": "HOUSDEMO 26-4021",

@@ -352,11 +352,12 @@ def heritage_register() -> dict[str, list[str]]:
 
 ROLE_ORDER = (
     ("demolition contractor", 0),
-    ("general contractor", 1),
-    ("developer", 2),
-    ("applicant", 3),
-    ("project office", 4),
-    ("community office", 4),
+    ("awarded prime contractor for demolition", 1),
+    ("general contractor", 2),
+    ("developer", 3),
+    ("applicant", 4),
+    ("project office", 5),
+    ("community office", 5),
 )
 NUMBERED = re.compile(r"^\s*\d{3,}\b")
 AGENCY = re.compile(
@@ -384,7 +385,7 @@ def _role_rank(role: str | None) -> int:
     for name, rank in ROLE_ORDER:
         if name in text:
             return rank
-    return 5
+    return 6
 
 
 def project_contacts(project: dict) -> list[dict]:
@@ -435,6 +436,10 @@ def attach_project_contacts(records: list[dict]) -> None:
             record["project_name"] = name
             record["contact_roles"] = sorted({(item.get("role") or "").lower() for item in people})
             record["contact_types"] = sorted({item["type"] for item in people})
+            if record.get("stage") != "cleared":
+                awards = [dt.date.fromisoformat(item["awarded_on"]) for item in people if item.get("awarded_on")]
+                if awards:
+                    record["demolition_awarded"] = max(awards).isoformat()
 
 
 HAMILTON_TABLE = (
@@ -876,8 +881,9 @@ def refresh(*, skip_if_current: bool = False) -> dict | None:
     # Hamilton's open permit table was last updated in December 2023, so it
     # contributes nothing to a rolling 12-month window. Its adapter and tests
     # are kept for when the city republishes.
-    records.sort(key=lambda item: (item["activity"], item["address"]), reverse=True)
     attach_project_contacts(records)
+    records.sort(key=lambda item: (max(item["activity"], item.get("demolition_awarded", "")),
+                                   item["address"]), reverse=True)
     snapshot = {
         "as_of": now.isoformat(),
         "today": now.date().isoformat(),

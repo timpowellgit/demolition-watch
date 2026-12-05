@@ -26,7 +26,7 @@
     <label>Search leads
       <input type="search" id="salvage-query" placeholder="Address, ward or permit number">
     </label>
-    <label>Filed or issued
+    <label>Recent activity
       <select id="salvage-days">
         <option value="7">Last 7 days</option>
         <option value="14" selected>Last 14 days</option>
@@ -77,6 +77,7 @@
           <option value="any" selected>Any record</option>
           <option value="has">Has a researched contact</option>
           <option value="demolition">Demolition contractor</option>
+          <option value="prime">Awarded demolition prime contractor</option>
           <option value="office">Developer or applicant office</option>
           <option value="numbered">Numbered company</option>
           <option value="builder">Builder named on permit only</option>
@@ -112,7 +113,7 @@
       <p id="salvage-empty" class="notice" {% if snapshot.records %}hidden{% endif %}>No permits match. Try a wider date range or clear a filter.</p>
       <ul class="record-list" id="salvage-list">
         {% for record in snapshot.records %}
-        <li id="lead-{{ record.id }}" class="salvage-record" data-id="{{ record.id }}" data-activity="{{ record.activity }}"
+        <li id="lead-{{ record.id }}" class="salvage-record" data-id="{{ record.id }}" data-activity="{{ [record.activity, record.demolition_awarded or '']|max }}"
             {% if record.masonry_mentioned %}data-masonry="true"{% endif %}
             data-city="{{ record.city }}"
             {% if record.heritage %}data-heritage="{{ record.heritage|join('|') }}"{% endif %}
@@ -131,6 +132,7 @@
           <p class="salvage-dates">
             <span>Filed <strong>{{ record.filed|date or 'unlisted' }}</strong></span>
             <span>Issued <strong>{{ record.issued|date or 'unlisted' }}</strong></span>
+            {% if record.demolition_awarded %}<span>Contract awarded <strong>{{ record.demolition_awarded|date }}</strong></span>{% endif %}
             {% if record.closed %}<span>City closure date <strong>{{ record.closed|date }}</strong></span>{% endif %}
           </p>
           {% if record.project_contacts and record.stage != 'cleared' %}
@@ -153,6 +155,7 @@
               <p class="contact-evidence">
                 {% if contact.evidence %}<a href="{{ contact.evidence }}">{{ contact.evidence_label or 'Role evidence' }}</a>{% endif %}
                 {% if contact.address_evidence %} · <a href="{{ contact.address_evidence }}">Addresses in the project</a>{% endif %}
+                {% if contact.contact_source %} · <a href="{{ contact.contact_source }}">Contact source</a>{% endif %}
                 {% if contact.verified %} · Checked {{ contact.verified|date }}{% endif %}
               </p>
               {% if 'demolition contractor' not in (contact.role or '')|lower %}
