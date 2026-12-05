@@ -100,7 +100,7 @@ class PropertyStore:
 
     def __init__(self, conn: psycopg.Connection) -> None:
         self.conn = conn
-        self._by_text: dict[str, list[int]] = {}
+        self._by_text: dict[tuple[str, str], list[int]] = {}
 
     def reset_cache(self) -> None:
         """Forget cached address resolutions after a savepoint rollback."""
@@ -114,48 +114,52 @@ class PropertyStore:
         longitude: float | None = None,
         ward_name: str | None = None,
         display_address: str | None = None,
+        municipality: str = "toronto",
     ) -> list[int]:
-        """Return property ids for *address_text*, creating them if required."""
+        """Return property ids for *address_text* in *municipality*."""
         text = clean(address_text)
         if text is None:
             return []
-        if text in self._by_text:
-            return self._by_text[text]
+        cache_key = (municipality, text)
+        if cache_key in self._by_text:
+            return self._by_text[cache_key]
         keys = parse_addresses_ordered(text)
         if not keys:
-            self._by_text[text] = []
+            self._by_text[cache_key] = []
             return []
 
         anchor = anchor_key(text) or keys[0]
-        ids = self._existing(keys)
+        ids = self._existing(keys, municipality)
         if ids:
             property_id = min(ids)
-            self._attach(property_id, keys)
+            self._attach(property_id, keys, municipality)
             self._touch(property_id, latitude, longitude, ward_name)
         else:
             property_id = self._create(
-                anchor, keys, display_address or text, latitude, longitude, ward_name
+                anchor, keys, display_address or text, latitude, longitude, ward_name,
+                municipality,
             )
-        self._by_text[text] = [property_id]
+        self._by_text[cache_key] = [property_id]
         return [property_id]
 
-    def _existing(self, keys: list[AddressKey]) -> set[int]:
+    def _existing(self, keys: list[AddressKey], municipality: str) -> set[int]:
         with self.conn.cursor() as cursor:
             cursor.execute(
                 "select distinct property_id from property_address "
-                "where address_key = any(%s)",
-                ([address_key(number, name) for number, name in keys],),
+                "where municipality = %s and address_key = any(%s)",
+                (municipality, [address_key(number, name) for number, name in keys]),
             )
             return {row[0] for row in cursor.fetchall()}
 
-    def _attach(self, property_id: int, keys: list[AddressKey]) -> None:
+    def _attach(self, property_id: int, keys: list[AddressKey], municipality: str) -> None:
         with self.conn.cursor() as cursor:
             cursor.executemany(
                 "insert into property_address "
-                "(property_id, address_key, street_number, street_name) "
-                "values (%s, %s, %s, %s) on conflict (address_key) do nothing",
+                "(property_id, address_key, street_number, street_name, municipality) "
+                "values (%s, %s, %s, %s, %s) "
+                "on conflict (municipality, address_key) do nothing",
                 [
-                    (property_id, address_key(number, name), number, name)
+                    (property_id, address_key(number, name), number, name, municipality)
                     for number, name in keys
                 ],
             )
@@ -186,14 +190,15 @@ class PropertyStore:
         latitude: float | None,
         longitude: float | None,
         ward_name: str | None,
+        municipality: str,
     ) -> int:
         with self.conn.cursor() as cursor:
             cursor.execute(
                 "insert into property "
                 "(canonical_key, street_number, street_name, display_address, "
-                " latitude, longitude, ward_name) "
-                "values (%s, %s, %s, %s, %s, %s, %s) "
-                "on conflict (canonical_key) do update set updated_at = now() "
+                " latitude, longitude, ward_name, municipality) "
+                "values (%s, %s, %s, %s, %s, %s, %s, %s) "
+                "on conflict (municipality, canonical_key) do update set updated_at = now() "
                 "returning id",
                 (
                     address_key(*anchor),
@@ -203,10 +208,11 @@ class PropertyStore:
                     to_decimal(latitude),
                     to_decimal(longitude),
                     ward_name,
+                    municipality,
                 ),
             )
             property_id = cursor.fetchone()[0]
-        self._attach(property_id, keys)
+        self._attach(property_id, keys, municipality)
         return property_id
 
     def link(

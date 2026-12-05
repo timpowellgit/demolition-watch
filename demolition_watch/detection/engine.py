@@ -130,12 +130,12 @@ def assess(
 
     with conn.cursor() as cursor:
         cursor.execute(
-            "select application_id, id, input_hash from candidate_assessment "
-            "where is_current"
+            "select application_id, id, input_hash, evidence_level "
+            "from candidate_assessment where is_current"
         )
         current = {
-            application_id: (assessment_id, input_hash)
-            for application_id, assessment_id, input_hash in cursor.fetchall()
+            application_id: (assessment_id, input_hash, level)
+            for application_id, assessment_id, input_hash, level in cursor.fetchall()
         }
 
     superseded: list[int] = []
@@ -147,6 +147,9 @@ def assess(
         level, signals, reason, input_hash, source_refs = _assess_one(application, evidence)
         by_level[level] += 1
         existing = current.get(application_id)
+        # A reviewed, documented proposal is never overwritten by the rules.
+        if existing and existing[2] == 3:
+            continue
         if existing and existing[1] == input_hash:
             continue
         if existing:

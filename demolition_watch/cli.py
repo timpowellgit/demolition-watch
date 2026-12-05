@@ -16,7 +16,7 @@ from demolition_watch.detection import engine
 from demolition_watch.detection.evaluate import evaluate
 from demolition_watch.ingest import runner
 from demolition_watch.notify import service as notify_service
-from demolition_watch.sources import catalog
+from demolition_watch.sources import catalog, municipalities
 
 TABLES = (
     "property",
@@ -119,6 +119,14 @@ def command_evaluate() -> int:
     print(f"recall, today's data:            {result['recall_current_data']:.1%}")
     print(f"only detectable with later data: {result['only_detectable_with_later_data']}")
     return 0
+
+
+def command_ingest_city(args: argparse.Namespace) -> int:
+    if args.city not in municipalities.CITIES:
+        print(f"unknown city {args.city!r}; choose from {', '.join(sorted(municipalities.CITIES))}")
+        return 2
+    result = runner.run_city(args.city)
+    return 0 if result.status == "succeeded" else 1
 
 
 def command_check(args: argparse.Namespace) -> int:
@@ -243,6 +251,11 @@ def main(argv: list[str] | None = None) -> int:
         "evaluate", help="temporal-leakage audit against the approved register"
     )
 
+    city_parser = subparsers.add_parser(
+        "ingest-city", help="ingest another municipality's development applications"
+    )
+    city_parser.add_argument("--city", required=True, help=", ".join(sorted(municipalities.CITIES)))
+
     check_parser = subparsers.add_parser(
         "check", help="validate configuration and data freshness"
     )
@@ -311,6 +324,8 @@ def main(argv: list[str] | None = None) -> int:
         return command_notify(args)
     if args.command == "check":
         return command_check(args)
+    if args.command == "ingest-city":
+        return command_ingest_city(args)
     return command_stats()
 
 

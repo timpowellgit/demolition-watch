@@ -74,6 +74,7 @@ def merge_application(
     source: str,
     fields: dict,
     run_id: int | None = None,
+    municipality: str = "toronto",
 ) -> int:
     """Insert or update an application, recording any observed change.
 
@@ -90,11 +91,15 @@ def merge_application(
         existing = cursor.fetchone()
 
     if existing is None:
-        columns = ["application_number", "source", "status_source", *APPLICATION_FIELDS]
+        columns = [
+            "application_number", "source", "status_source", "municipality",
+            *APPLICATION_FIELDS,
+        ]
         values = [
             application_number,
             source,
             source if fields.get("status") else None,
+            municipality,
             *(fields.get(name) for name in APPLICATION_FIELDS),
         ]
         placeholders = ", ".join(["%s"] * len(columns))
@@ -620,3 +625,47 @@ LOADERS = {
     "rental_demolition_approvals": load_rental_demolition_approvals,
     "subsidized_housing": load_subsidized,
 }
+
+
+def load_municipal_applications(
+    conn: psycopg.Connection, rows: list[dict], run_id: int
+) -> int:
+    """Load normalised records from another municipality's feed."""
+    store = PropertyStore(conn)
+    written = 0
+    for record in rows:
+        city = record["municipality"]
+        try:
+            with conn.transaction():
+                application_id = merge_application(
+                    conn,
+                    application_number=record["key"],
+                    source=city,
+                    municipality=city,
+                    fields={
+                        "folder_rsn": to_int(record.get("folder_rsn")),
+                        "application_type": record.get("application_type"),
+                        "application_code": record.get("application_code"),
+                        "status": record.get("status"),
+                        "submitted_at": to_date(record.get("submitted_at")),
+                        "description": record.get("description"),
+                        "ward_name": record.get("ward_name"),
+                        "aic_url": record.get("aic_url"),
+                    },
+                    run_id=run_id,
+                )
+                property_ids = store.resolve(
+                    record["address"],
+                    latitude=record.get("latitude"),
+                    longitude=record.get("longitude"),
+                    ward_name=record.get("ward_name"),
+                    municipality=city,
+                )
+                _link_application(
+                    conn, store, application_id, property_ids, source=city, run_id=run_id
+                )
+            written += 1
+        except Exception as error:  # noqa: BLE001
+            store.reset_cache()
+            _record_error(conn, run_id, record.get("key", "?"), error)
+    return written

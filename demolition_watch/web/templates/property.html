@@ -5,7 +5,7 @@
 
 {% block content %}
 <header class="page-intro property-intro">
-  <p class="eyebrow"><a href="/search">Address search</a> / {{ detail.property.ward_name or 'Toronto' }}</p>
+  <p class="eyebrow"><a href="/search">Address search</a> / {{ detail.property.ward_name or detail.property.municipality|title }}</p>
   <h1>{{ detail.property.display_address }}</h1>
   <p>
     <span class="badge l{{ detail.level }}">{{ level_name(detail.level) }}</span>

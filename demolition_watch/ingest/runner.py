@@ -12,7 +12,7 @@ import psycopg
 
 from demolition_watch import db
 from demolition_watch.ingest import loaders
-from demolition_watch.sources import catalog, fetch
+from demolition_watch.sources import catalog, fetch, municipalities
 
 # Compatibility with the initial, pre-fingerprint imports and the verified
 # public-only seed (zero ingestion errors). Any loader/schema edit invalidates it.
@@ -206,5 +206,30 @@ def run(
             if result.status == "failed":
                 print(result.detail)
         return results
+    finally:
+        conn.close()
+
+
+def run_city(city: str) -> SourceResult:
+    """Ingest one municipality's development-application feed."""
+    if city not in municipalities.CITIES:
+        raise KeyError(f"unknown city {city!r}")
+    conn = db.connect("app")
+    source = f"city:{city}"
+    run_id = _start_run(conn, source, municipalities.CITIES[city]["layer"])
+    try:
+        rows = municipalities.collect(city)
+        written = loaders.load_municipal_applications(conn, rows, run_id)
+        conn.commit()
+        _finish_run(conn, run_id, status="succeeded", rows_read=len(rows), rows_written=written)
+        print(f"{'succeeded':<9} {source:<28} read={len(rows):<7} written={written}")
+        return SourceResult(source=source, status="succeeded", rows_read=len(rows), rows_written=written)
+    except Exception:
+        conn.rollback()
+        detail = traceback.format_exc()
+        _finish_run(conn, run_id, status="failed", detail=detail)
+        print(f"{'failed':<9} {source:<28}")
+        print(detail)
+        return SourceResult(source=source, status="failed", detail=detail)
     finally:
         conn.close()

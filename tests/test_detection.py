@@ -183,6 +183,40 @@ class AssessTest(unittest.TestCase):
         self.assertEqual(first["written"], 1)
         self.assertEqual(second["written"], 0)
 
+    def test_a_published_level_three_is_never_overwritten(self):
+        application_id = self._application(
+            "TEST 1004 STE 01 OZ",
+            "503 TESTING ST",
+            "Demolition of 30 rental units to build a new apartment",
+        )
+        with self.conn.cursor() as cursor:
+            cursor.execute(
+                "insert into document_evidence "
+                "(application_id, document_url, retrieved_at, title, sha256, "
+                " stored_path, reviewer, units_demolished) "
+                "values (%s, 'https://example.invalid/r.pdf', now(), 'Report', %s, "
+                " '/tmp/x.pdf', 'operator@example.com', 30) returning id",
+                (application_id, "test-sha-level3"),
+            )
+            document_id = cursor.fetchone()[0]
+            cursor.execute(
+                "insert into candidate_assessment "
+                "(application_id, evidence_level, classification, reason, signals, "
+                " source_refs, input_hash, document_evidence_id, is_current) "
+                "values (%s, 3, 'documented_demolition_proposal', 'reviewed', "
+                " '{}'::jsonb, '{}'::jsonb, 'reviewed-level3', %s, true)",
+                (application_id, document_id),
+            )
+        engine.assess(self.conn, application_ids=[application_id], commit=False)
+        with self.conn.cursor() as cursor:
+            cursor.execute(
+                "select evidence_level, is_current from candidate_assessment "
+                "where application_id = %s order by id",
+                (application_id,),
+            )
+            history = cursor.fetchall()
+        self.assertEqual(history, [(3, True)])
+
     def test_changed_input_supersedes_the_previous_assessment(self):
         application_id = self._application(
             "TEST 1003 STE 01 OZ",

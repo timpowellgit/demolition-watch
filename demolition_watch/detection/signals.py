@@ -51,7 +51,7 @@ def text_signals(description: str | None) -> dict[str, bool]:
 # Application codes that propose a building or a change of use. Minor
 # variances, consents to sever and part-lot control are excluded: they adjust
 # an existing approval rather than proposing redevelopment.
-PROPOSAL_CODES = {"OZ", "SA", "CD", "SB"}
+PROPOSAL_CODES = {"OZ", "SA", "CD", "SB", "ZBA", "OPA", "SBD", "SP"}
 
 
 def is_residential_rezoning(application_code: str | None, description: str | None) -> bool:
