@@ -1,5 +1,8 @@
 # Brick salvage tracker handoff
 
+For the current release verification and the next contractor research batch,
+start with the [deployment and contact continuation](salvage-contact-continuation.md).
+
 ## Latest checkpoint
 
 [PR 12](https://github.com/timpowellgit/demolition-watch/pull/12) passed the
@@ -53,10 +56,9 @@ City material.
   404. Recheck the run and the public route before claiming release. Three
   existing feeds changed and the remote row-by-row import can take a while.
   Keep the existing publication guards and avoid overlapping deploys.
-- Follow-up branch: `codex/salvage-public-records`. The first checkpoint adds
-  tested extraction for scope, material context, reported demolition area, and
-  cleared dates. It does not yet wire the cleared feed or new fields into the
-  page. Later commits on this branch take precedence over this checkpoint.
+- The follow-up on `codex/salvage-public-records` merged in PR 12. It wires
+  the cleared feed and tested extraction for scope, material context, reported
+  demolition area, and cleared dates into the public page.
 
 ## Architecture
 
