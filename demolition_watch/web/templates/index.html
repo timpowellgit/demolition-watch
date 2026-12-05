@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block canonical %}<link rel="canonical" href="{{ site_url }}/">{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <h1>Toronto rental buildings, before the wrecking ball</h1>
+  <p class="lede">Development applications at rental addresses, published the day they appear,
+    with the evidence behind every claim. Search an address to see its applications and history.</p>
+
+  <form action="/search" method="get" role="search">
+    <label class="skip" for="q">Address or application number</label>
+    <input id="q" type="search" name="q" placeholder="e.g. 164 Isabella St or 25210128STE13OZ" autocomplete="off">
+    <button type="submit">Search</button>
+  </form>
+  <p class="small">Try <a href="/search?q=Isabella">Isabella</a>,
+    <a href="/search?q=King">King</a> or <a href="/search?q=Bathurst">Bathurst</a>.</p>
+</section>
+
+<div class="stats">
+  <div class="stat"><strong>{{ stats.applications|number }}</strong><span>applications tracked</span></div>
+  <div class="stat"><strong>{{ stats.recent|number }}</strong><span>filed in the last 30 days</span></div>
+  <div class="stat"><strong>{{ stats.candidates|number }}</strong><span>possible rental displacement</span></div>
+  <div class="stat"><strong>{{ stats.approvals|number }}</strong><span>approved rental demolitions since 2017</span></div>
+  <div class="stat"><strong>{{ stats.demolished|number }}</strong><span>rental homes approved for demolition</span></div>
+</div>
+
+<h2>Recently detected</h2>
+{% if candidates %}
+<ul class="list card">
+  {% for item in candidates %}
+  <li>
+    <a class="address" href="/property/{{ item.property_id }}/{{ item.display_address|slug }}">{{ item.display_address or 'Address unavailable' }}</a>
+    <span class="badge l{{ item.evidence_level }}">{{ level_short(item.evidence_level) }}</span>
+    <div class="small">
+      {{ item.application_number }} · filed {{ item.submitted_at|date or 'date unknown' }}
+      {% if item.ward_name %} · {{ item.ward_name }}{% endif %}
+    </div>
+    <p class="small">{{ item.reason }}</p>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="small">No candidates yet.</p>
+{% endif %}
+
+<h2>Map</h2>
+<p class="small">Every dot is a property with at least one tracked application. Darker means stronger evidence.</p>
+<div id="map" role="img" aria-label="Map of tracked properties in Toronto"></div>
+
+<h2 id="how-to-read">How to read an entry</h2>
+<p>Nothing on this site is a prediction dressed up as a fact. Every property carries one of
+  three evidence levels, and the level is shown wherever the claim appears.</p>
+<div class="levels">
+  <div class="card">
+    <span class="badge l1">Level 1</span>
+    <h3>Application detected</h3>
+    <p class="small">A development application exists at this address. It says nothing about
+      demolition, tenure or displacement. Published automatically from City records.</p>
+  </div>
+  <div class="card">
+    <span class="badge l2">Level 2</span>
+    <h3>Possible rental displacement</h3>
+    <p class="small">An application proposes redevelopment at an address that appears to contain
+      rental housing. This is <strong>unverified</strong>, is not a decision, and is not a notice.
+      The reasons for the flag are always shown.</p>
+  </div>
+  <div class="card">
+    <span class="badge l3">Level 3</span>
+    <h3>Documented demolition proposal</h3>
+    <p class="small">A City document confirms the proposal and the unit counts. Published only after
+      a person has reviewed the document and recorded its source. Still not an approval, an
+      eviction notice, or an obligation to leave.</p>
+  </div>
+</div>
+
+<div class="notice">
+  <p><strong>What this is not.</strong> An application is not an approval. An approval is not a
+    completed demolition. A demolition proposal is not an eviction notice. If you live in a
+    building that appears here, you have rights and time: contact your tenant union, legal clinic,
+    or the City's Rental Housing staff before acting on anything you read on a website.</p>
+</div>
+{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', path='vendor/maplibre-gl.css') }}">
+{% endblock %}
+
+{% block body_extra %}
+<script src="{{ url_for('static', path='vendor/maplibre-gl.js') }}"></script>
+<script>
+  window.DW_MAP = { url: "/api/geojson?level=2", zoom: 10.6 };
+</script>
+<script src="{{ url_for('static', path='map.js') }}"></script>
+{% endblock %}

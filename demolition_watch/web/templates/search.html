@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{% if query %}{{ query }} — search{% else %}Search{% endif %} — Demolition Watch{% endblock %}
+
+{% block content %}
+<h1>Search</h1>
+<p class="lede">Find a Toronto address, or paste an application number to see what is happening there.</p>
+
+<form action="/search" method="get" role="search" style="display:flex;gap:8px;max-width:620px;margin:20px 0 28px">
+  <label class="skip" for="q">Address or application number</label>
+  <input id="q" type="search" name="q" value="{{ query }}" placeholder="e.g. 164 Isabella St"
+         style="flex:1;padding:13px 16px;border:1px solid var(--line);border-radius:10px;font-size:1rem" autocomplete="off">
+  <button class="button" type="submit">Search</button>
+</form>
+
+{% if query %}
+  <p class="small">{{ results|length }} address{% if results|length != 1 %}es{% endif %} matching
+    “{{ query }}”.{% if results|length == 40 %} Showing the first 40.{% endif %}</p>
+
+  {% if results %}
+  <ul class="list card">
+    {% for row in results %}
+    <li>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <a class="address" href="/property/{{ row.id }}/{{ row.display_address|slug }}">{{ row.display_address }}</a>
+        {% if row.level %}<span class="badge l{{ row.level }}">{{ level_short(row.level) }}</span>{% endif %}
+      </div>
+      <div class="small">
+        {{ row.applications }} application{% if row.applications != 1 %}s{% endif %}
+        {% if row.ward_name %} · {{ row.ward_name }}{% endif %}
+        {% if row.latest %} · latest filed {{ row.latest|date }}{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="card">
+    <p>No address matches that search. Try a street name on its own, or an application number.</p>
+    <p class="small">The City changed address formats over time, so a building may appear under a
+      nearby number or a range. If you are looking for a specific tenant issue, your tenant union or
+      a legal clinic can help faster than a website can.</p>
+  </div>
+  {% endif %}
+{% else %}
+  <p class="small">Searches match the address as published by the City and application numbers.
+    Names, postal codes and unit numbers are not indexed.</p>
+{% endif %}
+{% endblock %}

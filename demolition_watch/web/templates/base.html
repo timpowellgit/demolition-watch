@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Demolition Watch — Toronto rental demolition tracker{% endblock %}</title>
+  <meta name="description" content="{% block description %}Independent tracking of Toronto development applications at rental addresses. Applications, evidence and the City's approved rental demolitions, with sources.{% endblock %}">
+  {% block canonical %}{% endblock %}
+  <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
+  {% block head_extra %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="/">Demolition <span>Watch</span></a>
+    <nav class="site" aria-label="Main">
+      <a href="/search" {% if request.url.path == '/search' %}aria-current="page"{% endif %}>Search</a>
+      <a href="/map" {% if request.url.path == '/map' %}aria-current="page"{% endif %}>Map</a>
+      <a href="/data" {% if request.url.path == '/data' %}aria-current="page"{% endif %}>Data</a>
+      <a href="/#how-to-read">Evidence levels</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap">
+    {% block content %}{% endblock %}
+  </div>
+</main>
+
+<footer class="site">
+  <div class="wrap">
+    <p><strong>Demolition Watch</strong> is an independent public-interest project. It is not
+      affiliated with, endorsed by, or operated by the City of Toronto.</p>
+    <p>An application is <strong>not</strong> an approval, an eviction notice, or an obligation to
+      leave. Nothing here is legal advice. Unknown facts are left blank rather than guessed.</p>
+    <p>Contains information licensed under the
+      <a href="https://open.toronto.ca/open-data-licence/" rel="license">Open Government Licence – Toronto</a>.
+      Application data from the City's Application Information Centre and open data portal.
+      Maps use OpenStreetMap data and OpenFreeMap tiles.</p>
+    <p class="small">Version {{ version }} · <a href="/healthz">status</a></p>
+  </div>
+</footer>
+{% block body_extra %}{% endblock %}
+</body>
+</html>

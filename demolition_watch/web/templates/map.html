@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Map — Demolition Watch{% endblock %}
+{% block body_class %}map-page{% endblock %}
+
+{% block content %}
+<h1>Map</h1>
+<p class="small">Properties with at least one tracked application. The filter applies to the map
+  immediately; the colour shows the strongest evidence recorded at that address.</p>
+
+<div class="filters no-print">
+  <label>Evidence level
+    <select id="filter-level">
+      <option value="1">Level 1 and above</option>
+      <option value="2" selected>Level 2 and above</option>
+      <option value="3">Level 3 only</option>
+    </select>
+  </label>
+  <label>Application year
+    <select id="filter-year">
+      <option value="">Any year</option>
+      {% for year in years %}<option value="{{ year }}">{{ year }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Status
+    <select id="filter-status">
+      <option value="">Any status</option>
+      <option value="Under Review">Under review</option>
+      <option value="Council Approved">Council approved</option>
+      <option value="Closed">Closed</option>
+    </select>
+  </label>
+</div>
+
+<div id="map" role="img" aria-label="Map of tracked Toronto properties"></div>
+
+<p class="small" style="margin-top:12px">Only properties with a recorded coordinate appear.
+  Applications without a location are still listed on their property page.</p>
+{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', path='vendor/maplibre-gl.css') }}">
+{% endblock %}
+
+{% block body_extra %}
+<script src="{{ url_for('static', path='vendor/maplibre-gl.js') }}"></script>
+<script>
+  window.DW_MAP = { url: "/api/geojson", zoom: 10.8 };
+</script>
+<script src="{{ url_for('static', path='map.js') }}"></script>
+{% endblock %}

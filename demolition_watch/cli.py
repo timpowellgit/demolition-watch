@@ -120,6 +120,24 @@ def command_evaluate() -> int:
     return 0
 
 
+def command_serve(args: argparse.Namespace) -> int:
+    import uvicorn
+
+    owner = db.connect("owner")
+    try:
+        db.migrate(owner)
+    finally:
+        owner.close()
+    print(f"serving on http://{args.host}:{args.port}")
+    uvicorn.run(
+        "demolition_watch.web.app:app",
+        host=args.host,
+        port=args.port,
+        log_level="info",
+    )
+    return 0
+
+
 def _masked_database_url(url: str) -> str:
     if "@" in url and "//" in url:
         scheme, rest = url.split("//", 1)
@@ -151,6 +169,10 @@ def main(argv: list[str] | None = None) -> int:
         "evaluate", help="temporal-leakage audit against the approved register"
     )
 
+    serve_parser = subparsers.add_parser("serve", help="run the public website")
+    serve_parser.add_argument("--host", default="127.0.0.1")
+    serve_parser.add_argument("--port", type=int, default=8000)
+
     subparsers.add_parser("stats", help="row counts and recent runs")
 
     args = parser.parse_args(argv)
@@ -164,6 +186,8 @@ def main(argv: list[str] | None = None) -> int:
         return command_candidates(args)
     if args.command == "evaluate":
         return command_evaluate()
+    if args.command == "serve":
+        return command_serve(args)
     return command_stats()
 
 

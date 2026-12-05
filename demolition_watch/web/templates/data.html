@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Approved rental demolitions — Demolition Watch{% endblock %}
+{% block description %}Annual rental units approved for demolition and replacement in Toronto, from the City's open register.{% endblock %}
+
+{% block content %}
+<h1>Approved rental demolitions</h1>
+<p class="lede">What Toronto City Council has approved since 2017, from the City's open
+  <a href="https://open.toronto.ca/dataset/demolition-and-replacement-of-rental-housing-units/">rental housing demolition register</a>.</p>
+
+<div class="notice">
+  <p><strong>These are approvals, not completed demolitions.</strong> Replacement units are
+    commitments made at approval; this dataset does not track what was actually built or what rent
+    is charged. The register covers projects of six or more rental units only.</p>
+</div>
+
+<div class="stats">
+  <div class="stat"><strong>{{ dashboard.totals.projects|number }}</strong><span>approved projects</span></div>
+  <div class="stat"><strong>{{ dashboard.totals.demolished|number }}</strong><span>rental homes approved for demolition</span></div>
+  <div class="stat"><strong>{{ dashboard.totals.replaced|number }}</strong><span>rental homes approved for replacement</span></div>
+  <div class="stat"><strong>{{ dashboard.totals.demolished_affordable|number }}</strong><span>demolished units in the affordable band</span></div>
+</div>
+
+<h2>By approval year</h2>
+<div class="table-wrap card">
+  <table>
+    <thead>
+      <tr><th>Year</th><th class="num">Projects</th><th class="num">Demolished</th>
+        <th class="num">of which affordable</th><th class="num">Replaced</th></tr>
+    </thead>
+    <tbody>
+      {% for row in dashboard.years %}
+      <tr>
+        <td>{{ row.year }}</td>
+        <td class="num">{{ row.projects|number }}</td>
+        <td class="num">{{ row.demolished|number }}</td>
+        <td class="num">{{ row.demolished_affordable|number }}</td>
+        <td class="num">{{ row.replaced|number }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr>
+        <th>Total</th>
+        <th class="num">{{ dashboard.totals.projects|number }}</th>
+        <th class="num">{{ dashboard.totals.demolished|number }}</th>
+        <th class="num">{{ dashboard.totals.demolished_affordable|number }}</th>
+        <th class="num">{{ dashboard.totals.replaced|number }}</th>
+      </tr>
+    </tfoot>
+  </table>
+</div>
+
+<h2>Affordability bands</h2>
+<div class="table-wrap card">
+  <table>
+    <thead><tr><th>Band</th><th class="num">Units demolished</th><th class="num">Units replaced</th></tr></thead>
+    <tbody>
+      <tr><td>Affordable</td><td class="num">{{ dashboard.totals.demolished_affordable|number }}</td><td class="num">{{ dashboard.totals.replaced_affordable|number }}</td></tr>
+      <tr><td>Mid-range</td><td class="num">{{ dashboard.totals.demolished_mid|number }}</td><td class="num">{{ dashboard.totals.replaced_mid|number }}</td></tr>
+      <tr><td>High-end</td><td class="num">{{ dashboard.totals.demolished_high|number }}</td><td class="num">{{ dashboard.totals.replaced_high|number }}</td></tr>
+    </tbody>
+  </table>
+</div>
+<p class="small">Bands are the City's own definitions, which are based on rent relative to the
+  average rental market. They are not a promise that a replacement unit will be affordable to the
+  household that lived there.</p>
+
+<h2>Wards with the most rental units approved for demolition</h2>
+<div class="table-wrap card">
+  <table>
+    <thead><tr><th>Ward</th><th class="num">Projects</th><th class="num">Units demolished</th><th class="num">Units replaced</th></tr></thead>
+    <tbody>
+      {% for row in dashboard.wards %}
+      <tr>
+        <td>{{ row.ward }}</td>
+        <td class="num">{{ row.projects|number }}</td>
+        <td class="num">{{ row.demolished|number }}</td>
+        <td class="num">{{ row.replaced|number }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2>How to read this</h2>
+<ul>
+  <li>Approval is not construction. Units approved for demolition may still be standing.</li>
+  <li>Replacement is not delivery. The register records what Council required, not what exists.</li>
+  <li>Six-unit threshold: conversions and demolitions below six units are not in this dataset.</li>
+  <li>Addresses link to property pages where the individual approvals and source documents are listed.</li>
+</ul>
+{% endblock %}

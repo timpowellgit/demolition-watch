@@ -26,6 +26,21 @@ APP_DATABASE_URL = os.environ.get(
 DATA_DIR = pathlib.Path(os.environ.get("DW_DATA_DIR", ROOT / "data"))
 SNAPSHOT_DIR = DATA_DIR / "snapshots"
 
+# Public base URL, used for canonical links, sitemap and email links.
+SITE_URL = os.environ.get("SITE_URL", "http://localhost:8000").rstrip("/")
+
+# Outbound email. Without SMTP_HOST, messages are written to data/outbox and
+# logged instead of sent, so development never emails a real person.
+SMTP_HOST = os.environ.get("DW_SMTP_HOST", "")
+SMTP_PORT = int(os.environ.get("DW_SMTP_PORT", "587"))
+SMTP_USER = os.environ.get("DW_SMTP_USER", "")
+SMTP_PASSWORD = os.environ.get("DW_SMTP_PASSWORD", "")
+MAIL_FROM = os.environ.get("DW_MAIL_FROM", "Demolition Watch <alerts@localhost>")
+
+# Signing key for session cookies and unsubscribe tokens. A random local
+# default keeps development working; production must set a real secret.
+SECRET_KEY = os.environ.get("DW_SECRET_KEY", "dev-only-insecure-secret")
+
 # Used in the User-Agent of every automated request. The City asks crawlers
 # to identify themselves; see AGENTS.md.
 CONTACT = os.environ.get("DW_CONTACT", "")

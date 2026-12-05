@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}{{ detail.property.display_address }} — Demolition Watch{% endblock %}
+{% block description %}{{ detail.property.display_address }}: development applications, rental evidence and documented demolition proposals tracked by Demolition Watch.{% endblock %}
+{% block canonical %}<link rel="canonical" href="{{ canonical_url }}">{% endblock %}
+
+{% block content %}
+<p class="small"><a href="/">Home</a> / {{ detail.property.display_address }}</p>
+
+<h1>{{ detail.property.display_address }}</h1>
+<p class="small">
+  {% if detail.property.ward_name %}{{ detail.property.ward_name }} · {% endif %}
+  <span class="badge l{{ detail.level }}">{{ level_name(detail.level) }}</span>
+</p>
+
+<div class="notice">
+  <p><strong>This is not a notice to leave.</strong> A development application is a request to
+    change a site. It is not an approval, it does not end a tenancy, and it does not mean you have
+    to move. If you are a tenant here, get advice before acting on anything on this page.</p>
+</div>
+
+<div class="grid-2">
+  <div>
+    <h2>Applications at this address</h2>
+    {% if detail.applications %}
+      {% for app in detail.applications %}
+      <article class="card">
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <h3 style="margin:0">{{ app.application_number }}</h3>
+          {% if app.application_code %}<span class="badge neutral">{{ app.application_code }}</span>{% endif %}
+          {% if app.evidence_level %}<span class="badge l{{ app.evidence_level }}">{{ level_short(app.evidence_level) }}</span>{% endif %}
+        </div>
+        <p class="small" style="margin:8px 0">
+          Filed {{ app.submitted_at|date or 'date unknown' }}
+          {% if app.status %} · Status: {{ app.status }}{% endif %}
+          {% if app.ward_name %} · {{ app.ward_name }}{% endif %}
+        </p>
+        {% if app.reason %}<p>{{ app.reason }}</p>{% endif %}
+        {% if app.description %}<p class="small">{{ app.description }}</p>{% endif %}
+        {% set signals = app.signals %}
+        {% if signals and signals|length %}
+          {% set labels = signals_list(signals) %}
+          {% if labels %}
+          <p class="small"><strong>Why it is flagged:</strong></p>
+          <ul class="small" style="margin:4px 0 0 18px;padding:0">
+            {% for label in labels %}<li>{{ label }}</li>{% endfor %}
+          </ul>
+          {% endif %}
+        {% endif %}
+        <p class="small" style="margin-top:12px">
+          Source: <a href="{{ app.aic_url or 'https://www.toronto.ca/city-government/planning-development/application-information-centre/' }}" rel="external nofollow">City of Toronto application record</a>
+        </p>
+      </article>
+      {% endfor %}
+    {% else %}
+      <p class="small">No development application is recorded at this address.</p>
+    {% endif %}
+
+    {% if detail.approvals %}
+    <h2>Approved rental demolition</h2>
+    {% for approval in detail.approvals %}
+    <article class="card">
+      <h3>Council approval {{ approval.approval_date|date }}</h3>
+      <p class="small">Approval is not the same as a completed demolition. Replacement units are
+        commitments at approval; delivery is not tracked here.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Measure</th><th class="num">Affordable</th><th class="num">Mid-range</th><th class="num">High-end</th><th class="num">Total</th></tr></thead>
+          <tbody>
+            <tr>
+              <td>Rental homes approved for demolition</td>
+              <td class="num">{{ approval.units_demolished_affordable|number }}</td>
+              <td class="num">{{ approval.units_demolished_mid_range|number }}</td>
+              <td class="num">{{ approval.units_demolished_high_end|number }}</td>
+              <td class="num"><strong>{{ approval.units_demolished|number }}</strong></td>
+            </tr>
+            <tr>
+              <td>Rental homes approved for replacement</td>
+              <td class="num">{{ approval.units_replaced_affordable|number }}</td>
+              <td class="num">{{ approval.units_replaced_mid_range|number }}</td>
+              <td class="num">{{ approval.units_replaced_high_end|number }}</td>
+              <td class="num"><strong>{{ approval.units_replaced|number }}</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="small" style="margin-top:10px">
+        {% if approval.rh_file_number %}Rental Housing file {{ approval.rh_file_number }}. {% endif %}
+        {% if approval.staff_report_url %}
+          <a href="{{ approval.staff_report_url }}" rel="external nofollow">Staff report (PDF)</a>.
+        {% endif %}
+        Source: City of Toronto demolition and replacement of rental housing units dataset.
+      </p>
+    </article>
+    {% endfor %}
+    {% endif %}
+
+    {% if detail.events %}
+    <h2>What changed, and when</h2>
+    <ul class="timeline">
+      {% for event in detail.events %}
+      <li>
+        <strong>{{ event.event_type|replace('_', ' ') }}</strong>
+        <span class="small">· {{ event.detected_at|date }}</span>
+        <div class="small mono">{{ event.application_number }}</div>
+        {% if event.old_value is not none and event.new_value is not none %}
+        <div class="small">“{{ event.old_value }}” → “{{ event.new_value }}”</div>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </div>
+
+  <aside>
+    <div class="card">
+      <h3>Documented rental information</h3>
+      {% if detail.buildings %}
+        {% for building in detail.buildings %}
+        <p class="small" style="margin:8px 0">
+          {% if building.source == 'rentsafe' %}
+            <strong>Registered rental building</strong> (RentSafeTO)
+          {% else %}
+            <strong>Subsidized housing listing</strong>
+          {% endif %}
+          {% if building.units %} · {{ building.units|number }} units{% endif %}
+          {% if building.storeys %} · {{ building.storeys }} storeys{% endif %}
+          {% if building.year_built %} · built {{ building.year_built }}{% endif %}
+        </p>
+        {% endfor %}
+        <p class="small">Registration confirms a building is in the programme, not that every
+          unit is rented or that a proposal will proceed.</p>
+      {% else %}
+        <p class="small">No rental registration or subsidized housing listing matches this
+          address. That does not prove the building is not rented: smaller buildings are not in
+          the registry.</p>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h3>Get updates for this address</h3>
+      {% if subscribed == 'sent' %}
+        <p class="small">Check your inbox for a confirmation link. Nothing is sent until you confirm.</p>
+      {% elif subscribed == 'confirmed' %}
+        <p class="small">Confirmed. You will be emailed when something material changes here.</p>
+      {% elif subscribed == 'already' %}
+        <p class="small">That address is already confirmed for this property.</p>
+      {% elif subscribed == 'invalid' %}
+        <p class="small">That email address does not look valid.</p>
+      {% else %}
+        <form class="form-row" action="/subscribe" method="post">
+          <input type="hidden" name="property_id" value="{{ detail.property.id }}">
+          <input type="text" name="website" value="" style="display:none" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <label for="email">Email address</label>
+          <input id="email" type="email" name="email" required placeholder="you@example.com">
+          <button class="button" type="submit">Notify me</button>
+        </form>
+        <p class="small" style="margin-top:10px">Double opt-in. One email per material change.
+          Unsubscribe any time. We store your address and this property only.</p>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h3>Sources and provenance</h3>
+      <p class="small">Applications from the City's Application Information Centre and
+        Development Applications dataset. Rental registration from RentSafeTO. Permits from
+        Toronto Building. Approved demolitions from the City's rental housing demolition
+        register.</p>
+      <p class="small">Unknown values are shown as blank, never guessed. Last updated
+        {{ detail.applications[0].updated_at|datetime if detail.applications else '—' }}.</p>
+    </div>
+  </aside>
+</div>
+{% endblock %}

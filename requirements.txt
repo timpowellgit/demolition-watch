@@ -1,1 +1,13 @@
+# Web and database runtime. Keep this list short and justified.
 psycopg[binary]==3.3.9
+fastapi==0.165.1
+uvicorn[standard]==0.55.0
+Jinja2==3.1.6
+python-multipart==0.0.34
+
+# Document extraction (Milestone 5) and printable notices (Milestone 7).
+pypdf==7.2.0
+segno==1.6.6
+
+# Test-only HTTP client, also used by CI.
+httpx==0.29.0
