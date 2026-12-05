@@ -33,9 +33,7 @@ fi
 
 gcloud services enable \
   apikeys.googleapis.com \
-  billingbudgets.googleapis.com \
   maps-embed-backend.googleapis.com \
-  street-view-image-backend.googleapis.com \
   --project "$project_id"
 
 echo "ready. next: cd infra/google && terraform init && terraform apply"
