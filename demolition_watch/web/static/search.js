@@ -11,21 +11,27 @@
     const response = await fetch("/public/search.json");
     if (!response.ok) throw new Error("Search index unavailable");
     const results = window.DW_PUBLIC.search(await response.json(), query);
-    status.textContent = `${results.length} matching addresses. ` +
+    status.textContent = `${results.length} matching ${results.length === 1 ? "address" : "addresses"}. ` +
       (results.length > 100 ? "Showing the first 100. " : "") +
       (results.length ? "" : "Try a street name. No match does not establish that a property is unaffected.");
-    const labels = { 1: "Application detected", 2: "Possible displacement — unverified", 3: "Documented proposal / approval" };
+    const labels = { 1: "Application detected", 2: "Possible displacement · Unverified", 3: "Documented record" };
     for (const row of results.slice(0, 100)) {
       const item = document.createElement("li");
+      const details = document.createElement("div");
       const link = document.createElement("a");
-      link.className = "address";
+      link.className = "record-address";
       link.href = row.url;
       link.textContent = row.display_address;
       const info = document.createElement("p");
-      info.className = "small";
-      info.textContent = `${labels[row.level]} · ${row.applications.length} applications` +
-        (row.ward_name ? ` · ${row.ward_name}` : "");
-      item.append(link, info);
+      info.className = "record-meta";
+      const count = row.applications.length;
+      info.textContent = [row.ward_name, `${count} ${count === 1 ? "application" : "applications"}`]
+        .filter(Boolean).join(" · ");
+      const evidence = document.createElement("span");
+      evidence.className = `badge l${row.level}`;
+      evidence.textContent = labels[row.level];
+      details.append(link, info);
+      item.append(details, evidence);
       list.append(item);
     }
     list.hidden = !results.length;

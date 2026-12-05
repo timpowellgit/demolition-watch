@@ -3,16 +3,19 @@
 {% block body_class %}map-page{% endblock %}
 
 {% block content %}
-<h1>Map</h1>
-<p class="small">Properties with at least one tracked application. The filter applies to the map
-  immediately; the colour shows the strongest evidence recorded at that address.</p>
+<header class="page-intro">
+  <p class="eyebrow">Toronto · Property records</p>
+  <h1>Explore the map</h1>
+  <p class="lede">See where the City has recorded development applications and rental demolition approvals.</p>
+</header>
 
+<section class="map-frame" aria-label="Toronto property map and filters">
 <div class="filters no-print">
   <label>Evidence level
     <select id="filter-level">
-      <option value="1">Level 1 and above</option>
-      <option value="2" selected>Level 2 and above</option>
-      <option value="3">Level 3 only</option>
+      <option value="1">All records</option>
+      <option value="2" selected>Unverified flags and documented records</option>
+      <option value="3">Documented records only</option>
     </select>
   </label>
   <label>Application year
@@ -21,7 +24,7 @@
       {% for year in years %}<option value="{{ year }}">{{ year }}</option>{% endfor %}
     </select>
   </label>
-  <label>Status
+  <label>Application status
     <select id="filter-status">
       <option value="">Any status</option>
       <option value="Under Review">Under review</option>
@@ -31,10 +34,21 @@
   </label>
 </div>
 
-<div id="map" role="img" aria-label="Map of tracked Toronto properties"
+<div id="map" role="region" aria-label="Map of tracked Toronto properties"
      data-url="{{ '/public/map.json' if static_release else '/api/geojson' }}" data-level="2" data-zoom="10.8"
-     {% if static_release %}data-static="true"{% endif %}></div>
-<p id="map-status" class="small" role="status"></p>
+     {% if static_release %}data-static="true"{% endif %}>
+  <p id="map-status" class="map-message" role="status"></p>
+  <noscript><p class="map-message">The map needs JavaScript. You can browse recent flags on the homepage.</p></noscript>
+</div>
+<div class="map-caption">
+  <div class="map-legend" aria-label="Map legend">
+    <span><i class="key-dot l1"></i>Application</span>
+    <span><i class="key-dot l2"></i>Unverified flag</span>
+    <span><i class="key-dot l3"></i>Documented record</span>
+  </div>
+  <a class="text-link" href="/search">Search by address <span aria-hidden="true">↗</span></a>
+</div>
+</section>
 
 <p class="small" style="margin-top:12px">Only properties with a recorded coordinate appear.
   Applications without a location are still listed on their property page.</p>

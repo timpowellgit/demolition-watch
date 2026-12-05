@@ -4,14 +4,16 @@
 {% block canonical %}<link rel="canonical" href="{{ canonical_url }}">{% endblock %}
 
 {% block content %}
-<p class="small"><a href="/">Home</a> / {{ detail.property.display_address }}</p>
-
-<h1>{{ detail.property.display_address }}</h1>
-<p class="small">
-  {% if detail.property.ward_name %}{{ detail.property.ward_name }} · {% endif %}
-  <span class="badge l{{ detail.level }}">{{ level_name(detail.level) }}</span>
-  {% if detail.level == 2 %}<strong> · Unverified automatic flag</strong>{% endif %}
-</p>
+<header class="page-intro property-intro">
+  <p class="eyebrow"><a href="/search">Address search</a> / {{ detail.property.ward_name or 'Toronto' }}</p>
+  <h1>{{ detail.property.display_address }}</h1>
+  <p>
+    <span class="badge l{{ detail.level }}">
+      {% if detail.approvals %}Council approval on record{% else %}{{ level_name(detail.level) }}{% endif %}
+    </span>
+    {% if detail.level == 2 %}<strong class="small">Unverified automatic flag</strong>{% endif %}
+  </p>
+</header>
 
 <div class="notice">
   <p><strong>This is not a notice to leave.</strong> A development application is a request to
@@ -28,7 +30,7 @@
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
           <h3 style="margin:0">{{ app.application_number }}</h3>
           {% if app.application_code %}<span class="badge neutral">{{ app.application_code }}</span>{% endif %}
-          {% if app.evidence_level %}<span class="badge l{{ app.evidence_level }}">{{ level_short(app.evidence_level) }}</span>{% endif %}
+          {% if app.evidence_level %}<span class="badge l{{ app.evidence_level }}">{{ level_short(app.evidence_level) }}{% if app.evidence_level == 2 %} · Unverified{% endif %}</span>{% endif %}
         </div>
         <p class="small" style="margin:8px 0">
           Filed {{ app.submitted_at|date or 'date unknown' }}
@@ -113,7 +115,7 @@
   </div>
 
   <aside>
-    <div class="card">
+    <div class="card evidence-panel">
       <h3>Documented rental information</h3>
       {% if detail.buildings %}
         {% for building in detail.buildings %}
