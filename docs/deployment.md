@@ -4,9 +4,9 @@
 Manual review and subscriptions are Phase 2. The VPS architecture below is an
 optional later deployment; purchasing a server is not a launch requirement.
 
-Status: **prepared locally, not deployed.** The stack builds, validates and
-serves with real data on a laptop. It needs a VPS, a domain and a Cloudflare
-tunnel before it is public.
+Optional VPS stack status: **prepared locally, not deployed.** This alternative
+needs a VPS, a domain and a Cloudflare tunnel. The public static release is
+already deployed through the separate free architecture linked above.
 
 ## Shape
 

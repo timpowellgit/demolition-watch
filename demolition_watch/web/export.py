@@ -140,13 +140,14 @@ def export_site(output: pathlib.Path, *, max_age_hours: float = 36, limit: int |
         render("about.html", "about.html", contact=config.CONTACT or "the repository issue tracker")
         render("404.html", "404.html")
         sitemap = []
-        for index, row in enumerate(rows):
-            detail = queries.property_detail(conn, row["id"])
-            render(row["url"].lstrip("/") + ".html", "property.html", detail=detail,
-                   canonical_url=config.SITE_URL + row["url"], subscribed=None)
-            sitemap.append(f"<url><loc>{html.escape(config.SITE_URL + row['url'])}</loc></url>")
-            if (index + 1) % 2000 == 0:
-                print(f"exported {index + 1} property pages", flush=True)
+        for start in range(0, len(rows), 500):
+            batch = rows[start:start + 500]
+            details = queries.property_details(conn, [row['id'] for row in batch])
+            for row in batch:
+                render(row["url"].lstrip("/") + ".html", "property.html", detail=details[row['id']],
+                       canonical_url=config.SITE_URL + row["url"], subscribed=None)
+                sitemap.append(f"<url><loc>{html.escape(config.SITE_URL + row['url'])}</loc></url>")
+            print(f"exported {start + len(batch)} property pages", flush=True)
 
         search = [{key: row[key] for key in ("display_address", "ward_name", "url", "level", "applications")} for row in rows]
         write("public/search.json", _json(search))

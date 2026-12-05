@@ -6,14 +6,15 @@ live there before it is too late to act.
 
 **First release: free static hosting, automatic flags and City approval data.
 Manual document review and email subscriptions are Phase 2.** The application
-is implemented locally; public deployment still needs account setup and live
-verification. No paid server, domain purchase or mail provider is required.
+is live at [demolition-watch.common-record.workers.dev](https://demolition-watch.common-record.workers.dev).
+No paid server, domain purchase or mail provider is required.
 See [free deployment](docs/free-deployment.md).
 
-Running today: ingestion of six public City datasets, change detection, a
-detection engine with a measured recall, a public site, an authenticated review
-workflow that publishes Level 3 only from a reviewed document, subscriptions
-with double opt-in, and printable notices. See [Running it](#running-it) and
+The public release includes six City datasets, automatic flags, address search,
+maps, property pages, approval statistics and RSS. The local application also
+includes an authenticated review workflow that publishes Level 3 only from a
+reviewed document, subscriptions with double opt-in, and printable notices.
+Those operator features are deferred to Phase 2. See [Running it](#running-it) and
 [Deployment](docs/deployment.md).
 
 Start with the two research reports:

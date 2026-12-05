@@ -103,88 +103,94 @@ def search(conn: psycopg.Connection, query: str, limit: int = 40) -> list[dict]:
 
 
 def property_detail(conn: psycopg.Connection, property_id: int) -> dict | None:
+    return property_details(conn, [property_id]).get(property_id)
+
+
+def property_details(conn: psycopg.Connection, property_ids: list[int]) -> dict[int, dict]:
+    """Fetch a batch with the same content and per-property event limit as a page."""
+    if not property_ids:
+        return {}
     with conn.cursor() as cursor:
-        cursor.execute("select * from property where id = %s", (property_id,))
-        property_row = cursor.fetchone()
-    if property_row is None:
+        cursor.execute("select * from property where id = any(%s)", (property_ids,))
+        details = {row['id']: {'property': row, 'applications': [], 'approvals': [],
+                              'buildings': [], 'events': [], 'level': 1}
+                   for row in cursor.fetchall()}
+    if not details:
         conn.rollback()
-        return None
+        return {}
+
+    def attach(rows: list[dict], key: str) -> None:
+        for row in rows:
+            property_id = row.pop('_property_id')
+            details[property_id][key].append(row)
 
     with conn.cursor() as cursor:
         cursor.execute(
             """
-            select a.*, ca.evidence_level, ca.classification, ca.reason, ca.signals
+            select pl.property_id as _property_id, a.*, ca.evidence_level,
+                   ca.classification, ca.reason, ca.signals
             from application a
             join property_link pl
                    on pl.entity_type = 'application' and pl.entity_id = a.id
             left join candidate_assessment ca
                    on ca.application_id = a.id and ca.is_current
-            where pl.property_id = %s
+            where pl.property_id = any(%s)
             order by a.submitted_at desc nulls last, a.application_number
             """,
-            (property_id,),
+            (property_ids,),
         )
-        applications = cursor.fetchall()
+        attach(cursor.fetchall(), 'applications')
 
         cursor.execute(
             """
-            select da.*
+            select pl.property_id as _property_id, da.*
             from demolition_approval da
             join property_link pl
                    on pl.entity_type = 'demolition_approval' and pl.entity_id = da.id
-            where pl.property_id = %s
+            where pl.property_id = any(%s)
             order by da.approval_date desc nulls last
             """,
-            (property_id,),
+            (property_ids,),
         )
-        approvals = cursor.fetchall()
+        attach(cursor.fetchall(), 'approvals')
 
         cursor.execute(
             """
-            select rb.*
+            select pl.property_id as _property_id, rb.*
             from rental_building rb
             join property_link pl
                    on pl.entity_type = 'rental_building' and pl.entity_id = rb.id
-            where pl.property_id = %s
+            where pl.property_id = any(%s)
             order by rb.source, rb.units desc nulls last
             """,
-            (property_id,),
+            (property_ids,),
         )
-        buildings = cursor.fetchall()
+        attach(cursor.fetchall(), 'buildings')
 
-        application_ids = [row["id"] for row in applications]
-        events: list[dict] = []
-        if application_ids:
-            cursor.execute(
-                """
-                select e.id, e.event_type, e.field, e.old_value, e.new_value,
-                       e.detected_at, a.application_number
+        cursor.execute(
+            """
+            select _property_id, id, event_type, field, old_value, new_value,
+                   detected_at, application_number
+            from (
+                select pl.property_id as _property_id, e.id, e.event_type, e.field,
+                       e.old_value, e.new_value, e.detected_at, a.application_number,
+                       row_number() over (partition by pl.property_id
+                                          order by e.detected_at desc, e.id desc) as position
                 from application_event e
                 join application a on a.id = e.application_id
-                where e.application_id = any(%s)
-                  and e.event_type <> 'application_first_seen'
-                order by e.detected_at desc
-                limit 25
-                """,
-                (application_ids,),
-            )
-            events = cursor.fetchall()
+                join property_link pl on pl.entity_type = 'application' and pl.entity_id = a.id
+                where pl.property_id = any(%s) and e.event_type <> 'application_first_seen'
+            ) ranked where position <= 25 order by detected_at desc, id desc
+            """,
+            (property_ids,),
+        )
+        attach(cursor.fetchall(), 'events')
     conn.rollback()
 
-    levels = [row["evidence_level"] for row in applications if row["evidence_level"]]
-    if approvals:
-        level = 3
-    else:
-        level = max(levels) if levels else 1
-
-    return {
-        "property": property_row,
-        "applications": applications,
-        "approvals": approvals,
-        "buildings": buildings,
-        "events": events,
-        "level": level,
-    }
+    for detail in details.values():
+        levels = [row['evidence_level'] for row in detail['applications'] if row['evidence_level']]
+        detail['level'] = 3 if detail['approvals'] else max(levels, default=1)
+    return details
 
 
 def map_features(

@@ -48,7 +48,7 @@ def command_ingest(args: argparse.Namespace) -> int:
         print(f"unknown source {args.only!r}; choose from {', '.join(catalog.DATASET_ORDER)}")
         return 2
     print(f"database: {_masked_database_url(config.APP_DATABASE_URL)}")
-    results = runner.run(sources, refresh=args.refresh)
+    results = runner.run(sources, refresh=args.refresh, reuse_unchanged=args.reuse_unchanged)
     failed = [result for result in results if result.status != "succeeded"]
     return 1 if failed else 0
 
@@ -221,6 +221,8 @@ def main(argv: list[str] | None = None) -> int:
 
     ingest_parser = subparsers.add_parser("ingest", help="fetch and load public data")
     ingest_parser.add_argument("--refresh", action="store_true", help="download again")
+    ingest_parser.add_argument("--reuse-unchanged", action="store_true",
+                               help="reuse an error-free import when bytes and loader code are unchanged")
     ingest_parser.add_argument("--only", help="ingest a single source")
 
     assess_parser = subparsers.add_parser("assess", help="recompute candidate assessments")
