@@ -24,6 +24,7 @@ from demolition_watch.notify import service as notify_service
 from demolition_watch.web import queries, session
 from demolition_watch.web.admin import router as admin_router
 from demolition_watch.web.subscribe import router as subscribe_router
+from demolition_watch.web.salvage_context import add_public_context
 from demolition_watch.web.templating import (
     BASE_DIR,
     LEVEL_NAMES,
@@ -151,8 +152,8 @@ def create_app() -> FastAPI:
         return render(request, "data.html", dashboard=queries.dashboard(conn))
 
     @app.get("/salvage", response_class=HTMLResponse)
-    def salvage_page(request: Request):
-        return render(request, "salvage.html", snapshot=salvage.snapshot())
+    def salvage_page(request: Request, conn: psycopg.Connection = Depends(get_conn)):
+        return render(request, "salvage.html", snapshot=add_public_context(conn, salvage.snapshot()))
 
     @app.get("/salvage-feed.xml")
     def salvage_feed():

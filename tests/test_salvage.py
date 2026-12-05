@@ -85,3 +85,42 @@ class SalvageTest(unittest.TestCase):
                                                          "https://example.org"))
         self.assertEqual([item.findtext("title") for item in feed.findall("./channel/item")],
                          ["12 EXAMPLE ST — Demolition"])
+
+    def test_scope_material_context_and_area_preserve_uncertainty(self):
+        description = "Demolish existing brick garage to construct a new house with stone siding."
+        record = salvage.public_record(permit(DESCRIPTION=description, DEMOLITION=65),
+                                       "12 EXAMPLE ST", self.today, {})
+        self.assertEqual(record["demolition_area"], 65)
+        self.assertEqual(record["scope"], "Partial or accessory structure")
+        self.assertEqual(record["existing_materials"], ["Brick / masonry"])
+        self.assertEqual(record["other_materials"], ["Stone"])
+        self.assertIsNone(salvage.area_square_metres(0))
+        self.assertEqual(salvage.demolition_scope("Demolition", "Demolition permit"), "Scope unspecified")
+
+    def test_cleared_record_has_its_own_date_and_is_not_an_issued_lead(self):
+        row = permit(_cleared=True, ISSUED_DATE="2026-03-01", COMPLETED_DATE="2026-12-04", STATUS="Closed")
+        found = salvage.recent_permits([row], self.today)
+        self.assertEqual(found[0][2].isoformat(), "2026-12-04")
+        record = salvage.public_record(*found[0], {})
+        self.assertEqual(record["stage"], "cleared")
+        self.assertEqual(record["closed"], "2026-12-04")
+        self.assertNotIn("12 EXAMPLE ST", salvage.issued_feed({"today": self.today.isoformat(), "records": [record]},
+                                                              "https://example.org"))
+
+    def test_related_permits_require_the_same_address_and_keep_newest_revision(self):
+        rows = [permit(PERMIT_NUM="26 100001 BLD", REVISION_NUM="00", STATUS="Under Review"),
+                permit(PERMIT_NUM="26 100001 BLD", REVISION_NUM="01", STATUS="Permit Issued"),
+                permit(PERMIT_NUM="26 100002 BLD", STREET_DIRECTION="W")]
+        related = salvage.related_permits(rows, "12 EXAMPLE ST", "26 123456 DEM")
+        self.assertEqual([(item["number"], item["status"]) for item in related],
+                         [("26 100001 BLD", "Permit Issued")])
+
+    def test_public_business_referral_is_tied_to_verified_permit_and_address(self):
+        matching = {"address": "255 VIEWMOUNT AVE", "number": "26 159914 DEM"}
+        unrelated = {"address": "255 VIEWMOUNT AVE", "number": "26 999999 DEM"}
+        wrong_address = {"address": "257 VIEWMOUNT AVE", "number": "26 159914 DEM"}
+        salvage.attach_project_contacts([matching, unrelated, wrong_address])
+        self.assertEqual(matching["project_contact"]["role"], "Developer office")
+        self.assertEqual(len(matching["project_addresses"]), 8)
+        self.assertNotIn("project_contact", unrelated)
+        self.assertNotIn("project_contact", wrong_address)

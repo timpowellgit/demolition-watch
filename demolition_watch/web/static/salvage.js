@@ -9,6 +9,7 @@
   const work = document.getElementById("salvage-work");
   const stage = document.getElementById("salvage-stage");
   const masonry = document.getElementById("salvage-masonry");
+  const contactOnly = document.getElementById("salvage-contact-only");
   const savedOnly = document.getElementById("salvage-saved");
   const empty = document.getElementById("salvage-empty");
   const count = document.getElementById("salvage-count");
@@ -42,6 +43,7 @@
       text: element.textContent.toLowerCase().replace(/\s+/g, " "),
       age: (today - Date.parse(details.activity)) / 86400000,
       stage: details.stage, work: details.work, masonry: details.masonry === "true",
+      projectContact: details.projectContact === "true",
     };
     records.set(id, record);
     function updateSaveButton() {
@@ -83,8 +85,9 @@
     for (const record of records.values()) {
       const matches = record.age < Number(days.value)
         && (!work.value || record.work === work.value)
-        && (!stage.value || record.stage === stage.value)
+        && (stage.value === "active" ? record.stage !== "cleared" : record.stage === stage.value)
         && (!masonry.checked || record.masonry)
+        && (!contactOnly.checked || record.projectContact)
         && (!savedOnly.checked || saved.has(record.id))
         && words.every(word => record.text.includes(word));
       record.element.hidden = !matches;
@@ -126,6 +129,7 @@
   }
   const linkedLead = records.get(window.location.hash.slice("#lead-".length));
   if (linkedLead?.age >= Number(days.value)) days.value = "90";
+  if (linkedLead?.stage === "cleared") stage.value = "cleared";
   applyFilters();
 
   function mapUnavailable() {
@@ -152,7 +156,7 @@
     map.addLayer({
       id: "salvage-pins", type: "circle", source: "salvage-leads",
       paint: {
-        "circle-color": ["match", ["get", "stage"], "issued", "#2e5c47", "inspection", "#85383d", "#a45322"],
+        "circle-color": ["match", ["get", "stage"], "issued", "#2e5c47", "inspection", "#85383d", "cleared", "#52635b", "#a45322"],
         "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 5, 16, 10],
         "circle-stroke-color": "#fffef8", "circle-stroke-width": 1,
       },

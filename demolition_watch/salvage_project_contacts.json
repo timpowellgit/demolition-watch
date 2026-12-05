@@ -1,0 +1,57 @@
+[
+  {
+    "project": "Viewmount and Romar development",
+    "role": "Developer office",
+    "business": "Osmington Gerofsky Development Corp.",
+    "phone": "+1-416-362-5177",
+    "email": "info@ogdc.ca",
+    "website": "https://ogdc.ca/communities/viewmount/",
+    "evidence": "https://www.toronto.ca/legdocs/mmis/2025/cc/bgrd/backgroundfile-258909.pdf#page=1",
+    "address_evidence": "https://www.toronto.ca/legdocs/mmis/2025/cc/bgrd/backgroundfile-258910.pdf#page=1",
+    "evidence_label": "Toronto Council CC33.15 · OLT-25-000121",
+    "evidence_date": "2025-10-14",
+    "verified": "2026-12-05",
+    "permits": {
+      "26 159834 DEM": "12 ROMAR CRES",
+      "26 159858 DEM": "14 ROMAR CRES",
+      "26 159868 DEM": "16 ROMAR CRES",
+      "26 159886 DEM": "18 ROMAR CRES",
+      "26 159896 DEM": "253 VIEWMOUNT AVE",
+      "26 159914 DEM": "255 VIEWMOUNT AVE",
+      "26 159929 DEM": "259 VIEWMOUNT AVE",
+      "26 159949 DEM": "263 VIEWMOUNT AVE"
+    }
+  },
+  {
+    "project": "Henning Avenue development",
+    "role": "Planning applicant's office",
+    "business": "Madison Group",
+    "phone": "+1-416-661-4000",
+    "email": "info@madisongroup.ca",
+    "website": "https://madisongroup.ca/contact/",
+    "evidence": "https://www.toronto.ca/legdocs/mmis/2023/ny/bgrd/backgroundfile-239512.pdf#page=19",
+    "address_evidence": "https://www.toronto.ca/legdocs/mmis/2024/cc/bgrd/backgroundfile-250023.pdf#page=1",
+    "evidence_label": "Toronto Planning · 23 176474 NNY 08 OZ",
+    "evidence_date": "2024-11-22",
+    "verified": "2026-12-05",
+    "permits": {
+      "25 167778 DEM": "33 HENNING AVE"
+    }
+  },
+  {
+    "project": "Yonge North Subway Extension",
+    "role": "Project community office",
+    "business": "Metrolinx",
+    "phone": "+1-416-202-7000",
+    "email": "YongeSubwayExt@metrolinx.com",
+    "website": "https://www.metrolinx.com/en/projects-and-programs/yonge-north-subway-extension/yonge-north-subway-extension-contact-us",
+    "evidence": "https://ckan0.cf.opendata.inter.prod-toronto.ca/api/3/action/datastore_search?resource_id=6d0229af-bc54-46de-9c2b-26759b01dd05&filters=%7B%22PERMIT_NUM%22%3A%5B%2226%20278547%20DEM%22%2C%2226%20278600%20DEM%22%5D%7D&fields=PERMIT_NUM%2CDESCRIPTION",
+    "evidence_label": "Toronto Building permit descriptions",
+    "evidence_date": "2026-12-05",
+    "verified": "2026-12-05",
+    "permits": {
+      "26 278547 DEM": "14 NIPIGON AVE",
+      "26 278600 DEM": "16 NIPIGON AVE"
+    }
+  }
+]

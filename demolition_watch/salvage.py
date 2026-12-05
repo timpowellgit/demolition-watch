@@ -7,6 +7,7 @@ import email.utils
 import hashlib
 import itertools
 import json
+import math
 import re
 import tempfile
 from pathlib import Path
@@ -19,6 +20,9 @@ from demolition_watch.ingest.store import clean, to_date
 from demolition_watch.sources import catalog, http
 
 PERMIT_SOURCE = "https://open.toronto.ca/dataset/building-permits-active-permits/"
+CLEARED_SOURCE = "https://open.toronto.ca/dataset/building-permits-cleared-permits/"
+HERITAGE_SOURCE = "https://www.toronto.ca/city-government/planning-development/heritage-preservation/heritage-register/"
+HERITAGE_QUERY = "https://gis.toronto.ca/arcgis/rest/services/cot_geospatial11/FeatureServer/56/query"
 ADDRESS_SOURCE = "https://open.toronto.ca/dataset/address-points-municipal-toronto-one-address-repository/"
 ADDRESS_RESOURCE = "0b3756af-9caf-4f0f-ac28-9c6617adede4"
 PERMIT_LOOKUP = (
@@ -30,12 +34,26 @@ PERMIT_FIELDS = (
     "PERMIT_NUM", "REVISION_NUM", "PERMIT_TYPE", "WORK", "STREET_NUM", "STREET_NAME",
     "STREET_TYPE", "STREET_DIRECTION", "GEO_ID", "APPLICATION_DATE", "ISSUED_DATE",
     "STATUS", "DESCRIPTION", "CURRENT_USE", "PROPOSED_USE", "STRUCTURE_TYPE", "BUILDER_NAME",
+    "COMPLETED_DATE", "DEMOLITION",
 )
 IDENTIFIER = re.compile(r"[0-9A-Z][0-9A-Z /-]{1,39}", re.I)
 COMPANY = re.compile(
     r"[\w&’'()., /-]+\b(?:Inc|Ltd|Limited|Corp|Corporation|ULC|LLC|LLP|Ltée)\.?$", re.I
 )
 MATERIALS = re.compile(r"\b(brick(?:work|s)?|masonry)\b", re.I)
+MATERIAL_TAGS = (
+    ("Brick / masonry", MATERIALS),
+    ("Stone", re.compile(r"\b(?:stonework|limestone|sandstone|granite|stone)\b", re.I)),
+    ("Timber / wood", re.compile(r"\b(?:timber|hardwood|wooden beams?|wood flooring)\b", re.I)),
+    ("Doors / windows", re.compile(r"\b(?:doors?|windows?)\b", re.I)),
+    ("Architectural metal", re.compile(r"\b(?:cast iron|wrought iron|metal railings?|ornamental metal)\b", re.I)),
+    ("Flooring", re.compile(r"\b(?:flooring|floorboards?|parquet)\b", re.I)),
+)
+REPLACEMENT_WORK = re.compile(r"\b(?:new building|new (?:house|laneway|garden)|excavation|shoring|underpinning)\b", re.I)
+COMPANION_FIELDS = (
+    "_id", "GEO_ID", "PERMIT_NUM", "REVISION_NUM", "WORK", "STREET_NUM", "STREET_NAME",
+    "STREET_TYPE", "STREET_DIRECTION", "APPLICATION_DATE", "ISSUED_DATE", "STATUS",
+)
 CONTACT = re.compile(r"@|https?://|\b\d{3}[ -]?\d{3}[ -]?\d{4}\b", re.I)
 PURPOSE = (
     (r"\bsubway extension\b", "Transit construction"),
@@ -53,22 +71,31 @@ def datastore(resource: str, **params: object) -> dict:
     return result["result"]
 
 
-def download_permits() -> list[dict]:
+def download_permits(*, cleared_since: dt.date | None = None) -> list[dict]:
     """Include dedicated demolition folders and demolition work in other permits."""
     rows = {}
-    resource = catalog.PERMIT_RESOURCES["active"]
+    resource = catalog.PERMIT_RESOURCES["cleared" if cleared_since else "active"]
     for field in ("WORK", "PERMIT_TYPE"):
         offset = 0
         while True:
-            result = datastore(resource, q=json.dumps({field: "Demolition"}), limit=1000,
-                               sort="_id asc", offset=offset, fields=",".join(("_id", *PERMIT_FIELDS)))
+            result = datastore(resource, q=json.dumps({field: "Demolition"}), limit=1000, offset=offset,
+                               sort="COMPLETED_DATE desc, _id asc" if cleared_since else "_id asc",
+                               fields=",".join(("_id", *PERMIT_FIELDS)))
             batch = result["records"]
-            rows.update((row["_id"], row) for row in batch)
+            for row in batch:
+                if cleared_since:
+                    date = to_date(row.get("COMPLETED_DATE"))
+                    if date is None or date < cleared_since:
+                        continue
+                    row["_cleared"] = True
+                rows[row["_id"]] = row
             offset += len(batch)
             if offset >= result["total"]:
                 break
             if not batch:
                 raise ValueError("Toronto demolition permit pagination stopped early")
+            if cleared_since and (last := to_date(batch[-1].get("COMPLETED_DATE"))) and last < cleared_since:
+                break
     return list(rows.values())
 
 
@@ -135,12 +162,16 @@ def recent_permits(rows: list[dict], today: dt.date) -> list[tuple[dict, str, dt
         if not (re.search(r"\bdemolition\b", work) or permit_type == "demolition folder (dm)"):
             continue
         key = (number, location_key(address))
-        if key not in latest or revision(row) > revision(latest[key]):
+        if key not in latest or (revision(row)[0], not row.get("_cleared"), revision(row)[1]) > (
+            revision(latest[key])[0], not latest[key].get("_cleared"), revision(latest[key])[1]
+        ):
             latest[key] = row
 
     result = []
     for row in latest.values():
-        dates = [date for field in ("APPLICATION_DATE", "ISSUED_DATE")
+        fields = ("APPLICATION_DATE", "ISSUED_DATE", "COMPLETED_DATE") if row.get("_cleared") else (
+            "APPLICATION_DATE", "ISSUED_DATE")
+        dates = [date for field in fields
                  if (date := to_date(row.get(field))) and date <= today]
         if dates and (today - max(dates)).days < HISTORY_DAYS:
             result.append((row, permit_address(row), max(dates)))
@@ -150,6 +181,49 @@ def recent_permits(rows: list[dict], today: dt.date) -> list[tuple[dict, str, dt
 def public_use(value: object) -> str | None:
     label = clean(value)
     return label if label and len(label) <= 120 and not CONTACT.search(label) else None
+
+
+def demolition_scope(work: str, description: str) -> str:
+    if re.search(r"\b(?:interior demolition|interior strip[- ]?out)\b", work + " " + description, re.I):
+        return "Interior"
+    if re.search(r"\b(?:partial demolition|demolish (?:a |the )?(?:existing )?(?:(?:brick|wooden|detached) )?"
+                 r"(?:rear addition|addition|garage|shed)|"
+                 r"(?:retain|retention of) (?:the |existing )?fa[cç]ade)\b", description, re.I):
+        return "Partial or accessory structure"
+    if re.search(r"\b(?:full demolition|demolish (?:the )?(?:entire|whole|existing single[- ]family dwelling|"
+                 r"existing detached (?:house|dwelling)))\b", description, re.I):
+        return "Whole building described"
+    return "Scope unspecified"
+
+
+def material_mentions(description: str) -> tuple[list[str], list[str]]:
+    """Separate existing/removal context from other material mentions."""
+    existing, other = set(), set()
+    # A new-build clause often follows the removal clause in the same sentence.
+    clauses = re.split(r"[;.!\n]|\bto (?:build|construct|erect)\b|\b(?:new|proposed) (?:construction|building)\b",
+                       description, flags=re.I)
+    for clause in clauses:
+        for label, pattern in MATERIAL_TAGS:
+            for match in pattern.finditer(clause):
+                before = clause[max(0, match.start() - 48):match.start()]
+                after = clause[match.end():match.end() + 40]
+                if re.search(r"\b(?:new|proposed|install|installation|replace)\b", before, re.I):
+                    other.add(label)
+                elif re.search(r"\b(?:existing|remove|removal of|dismantle|demolish|salvage)\b", before, re.I) or (
+                    re.search(r"\b(?:to be removed|to be salvaged|to be demolished)\b", after, re.I)
+                ):
+                    existing.add(label)
+                else:
+                    other.add(label)
+    return sorted(existing), sorted(other - existing)
+
+
+def area_square_metres(value: object) -> int | None:
+    try:
+        area = float(str(value))
+    except ValueError:
+        return None
+    return round(area) if math.isfinite(area) and area >= 1 else None
 
 
 def public_record(row: dict, address: str, activity: dt.date, point: dict) -> dict:
@@ -170,14 +244,20 @@ def public_record(row: dict, address: str, activity: dt.date, point: dict) -> di
     stage = "inspection" if status_key == "inspection" else (
         "issued" if issued and status_key in {"permit issued", "revision issued", "issued"} else "other"
     )
+    if row.get("_cleared"):
+        stage = "cleared"
     number = row["PERMIT_NUM"].strip()
     point_coordinates = coordinates(point, address)
+    existing_materials, other_materials = material_mentions(description)
+    closed = to_date(row.get("COMPLETED_DATE")) if stage == "cleared" else None
     return {
         "id": hashlib.sha256(f"{number}|{location_key(address)}".encode()).hexdigest()[:16],
         "number": number,
         "revision": str(revision(row)[0]).zfill(2) if revision(row)[0] >= 0 else None,
         "address": address,
         "work": work,
+        "scope": demolition_scope(work, description),
+        "demolition_area": area_square_metres(row.get("DEMOLITION")),
         "status": status,
         "stage": stage,
         "structure": public_use(row.get("STRUCTURE_TYPE")),
@@ -186,8 +266,12 @@ def public_record(row: dict, address: str, activity: dt.date, point: dict) -> di
         "purpose": purpose,
         "builder": builder,
         "masonry_mentioned": bool(MATERIALS.search(description)),
+        "existing_materials": existing_materials,
+        "other_materials": other_materials,
         "filed": filed.isoformat() if filed else None,
         "issued": issued.isoformat() if issued else None,
+        "closed": closed.isoformat() if closed else None,
+        "source": CLEARED_SOURCE if closed else PERMIT_SOURCE,
         "activity": activity.isoformat(),
         "latitude": point_coordinates[0] if point_coordinates else None,
         "longitude": point_coordinates[1] if point_coordinates else None,
@@ -200,6 +284,85 @@ def public_record(row: dict, address: str, activity: dt.date, point: dict) -> di
 def point_id(row: dict) -> int:
     value = str(row.get("GEO_ID") or "")
     return int(value) if value.isascii() and value.isdecimal() else 0
+
+
+def companion_permits(ids: set[int]) -> dict[int, list[dict]]:
+    """Collect other records by municipal address point, separately from the demolition."""
+    matches = {}
+    for batch in itertools.batched(sorted(ids), 40):
+        offset = 0
+        while True:
+            result = datastore(catalog.PERMIT_RESOURCES["active"],
+                               filters=json.dumps({"GEO_ID": [str(value) for value in batch]}),
+                               fields=",".join(COMPANION_FIELDS),
+                               sort="_id asc", limit=1000, offset=offset)
+            records = result["records"]
+            for row in records:
+                if REPLACEMENT_WORK.search(str(row.get("WORK") or "")):
+                    matches.setdefault(point_id(row), []).append(row)
+            offset += len(records)
+            if offset >= result["total"]:
+                break
+            if not records:
+                raise ValueError("Toronto companion permit pagination stopped early")
+    return matches
+
+
+def related_permits(rows: list[dict], address: str, permit_number: str) -> list[dict]:
+    matches = {}
+    for row in rows:
+        number = clean(row.get("PERMIT_NUM"))
+        if not number or number == permit_number or not IDENTIFIER.fullmatch(number):
+            continue
+        if location_key(permit_address(row)) != location_key(address):
+            continue
+        if number not in matches or revision(row) > revision(matches[number]):
+            matches[number] = row
+    ordered = sorted(matches.values(), key=lambda row: (str(row.get("APPLICATION_DATE") or ""), row["PERMIT_NUM"]),
+                     reverse=True)
+    return [{
+        "number": row["PERMIT_NUM"], "work": clean(row.get("WORK")),
+        "status": clean(row.get("STATUS")), "filed": row.get("APPLICATION_DATE"), "issued": row.get("ISSUED_DATE"),
+    } for row in ordered[:4]]
+
+
+def heritage_register() -> dict[str, list[str]]:
+    by_address = {}
+    offset = 0
+    while True:
+        result = http.get_json(HERITAGE_QUERY + "?" + urlencode({
+            "f": "json", "where": "1=1", "outFields": "ADDRESS,STATUS", "returnGeometry": "false",
+            "orderByFields": "OBJECTID", "resultOffset": offset, "resultRecordCount": 2000,
+        }), attempts=2, timeout=20)
+        rows = result.get("features")
+        if not isinstance(rows, list):
+            raise ValueError("Toronto Heritage Register returned an invalid response")
+        for item in rows:
+            row = item["attributes"]
+            if row.get("ADDRESS") and row.get("STATUS"):
+                by_address.setdefault(location_key(row["ADDRESS"]), set()).add(row["STATUS"])
+        if not result.get("exceededTransferLimit"):
+            break
+        if not rows:
+            raise ValueError("Toronto Heritage Register pagination stopped early")
+        offset += len(rows)
+    return {key: sorted(values) for key, values in by_address.items()}
+
+
+def attach_project_contacts(records: list[dict]) -> None:
+    """Attach individually researched business referrals to their documented permits."""
+    path = Path(__file__).with_name("salvage_project_contacts.json")
+    contacts = json.loads(path.read_text(encoding="utf-8"))
+    by_permit = {}
+    for project in contacts:
+        permits = project["permits"]
+        business = {key: value for key, value in project.items() if key != "permits"}
+        for number, address in permits.items():
+            by_permit[number] = (address, business, sorted(permits.values()))
+    for record in records:
+        entry = by_permit.get(record["number"])
+        if entry and location_key(entry[0]) == location_key(record["address"]):
+            _, record["project_contact"], record["project_addresses"] = entry
 
 
 def snapshot_path() -> Path:
@@ -226,17 +389,41 @@ def refresh(*, skip_if_current: bool = False) -> dict | None:
     rows = download_permits()
     if not rows:
         raise ValueError("The active demolition feed unexpectedly returned no permits")
+    rows.extend(download_permits(cleared_since=now.date() - dt.timedelta(days=HISTORY_DAYS - 1)))
     recent = recent_permits(rows, now.date())
     points = download_points({value for row, _, _ in recent if (value := point_id(row))})
+    try:
+        companion = companion_permits({point_id(row) for row, _, _ in recent
+                                       if point_id(row) and not row.get("_cleared")})
+    except (OSError, RuntimeError, ValueError):
+        print("Companion permits temporarily unavailable; publishing the demolition records")
+        companion = {}
+    try:
+        heritage = heritage_register()
+    except (OSError, RuntimeError, ValueError):
+        print("Heritage Register temporarily unavailable; publishing the demolition records")
+        heritage = {}
+    records = []
+    addresses_by_permit = {}
+    for row, address, date in recent:
+        record = public_record(row, address, date, points.get(point_id(row), {}))
+        record["related"] = related_permits(companion.get(point_id(row), []), address, record["number"])
+        record["heritage"] = heritage.get(location_key(address), [])
+        records.append(record)
+        addresses_by_permit.setdefault(record["number"], set()).add(address)
+    for record in records:
+        record["same_permit_addresses"] = sorted(addresses_by_permit[record["number"]] - {record["address"]})
+    attach_project_contacts(records)
     snapshot = {
         "as_of": now.isoformat(),
         "today": now.date().isoformat(),
         "source_version": version,
         "permit_source": PERMIT_SOURCE,
+        "cleared_source": CLEARED_SOURCE,
+        "heritage_source": HERITAGE_SOURCE,
         "address_source": ADDRESS_SOURCE,
         "permit_lookup": PERMIT_LOOKUP,
-        "records": [public_record(row, address, date, points.get(point_id(row), {}))
-                    for row, address, date in recent],
+        "records": records,
     }
     target = snapshot_path()
     target.parent.mkdir(parents=True, exist_ok=True)
