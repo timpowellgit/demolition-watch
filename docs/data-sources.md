@@ -20,10 +20,15 @@ https://services3.arcgis.com/b9WvedVPoizGfvfD/ArcGIS/rest/services/COTGEO_IBMS_A
 **Capabilities:** `Query` only. Max 2,000 records per request; paginate with
 `resultOffset`. Geometry is Web Mercator; attributes include WGS84 lat/long.
 
-**Coverage caveat:** 15,486 records versus 26,713 rows in the open-data CSV.
-The layer is not a complete history (the AIC itself says some closed
-applications may not appear). Use it for detection and current state, and the
-CSV for backfill.
+**Coverage caveat:** 15,486 records covering 7,417 folders versus 8,639 folders
+in the open-data CSV. The layer is not a complete history (the AIC itself says
+some closed applications may not appear). Use it for detection and current
+state, and the CSV for backfill.
+
+**Observed 2026-12-04:** latest submission 2026-12-02; 7,041 folders carry a
+`FOLDERDESCRIPTION`; 2,173 folders cover more than one property. The same
+folder appears once per property, which makes multi-address applications
+matchable even when the CSV only carries the anchor address.
 
 **Useful fields**
 
@@ -121,7 +126,11 @@ active and inactive/closed.
 **CSV resource:** `77f8a66a-bd43-40e6-b6c9-12a2b03a5032`
 
 **Observed 2026-12-04:** 26,713 rows, 8,639 unique application numbers,
-latest submission 2026-11-05 (about 29 days behind AIC).
+latest submission 2026-11-05 (27 days behind the live AIC layer).
+
+**Use in Phase 0.1:** this is the historical backfill and the corpus for the
+recall benchmark. `OZ` rezonings are the review queue: 192 in 2025, of which
+167 describe residential development.
 
 **Key fields:** `APPLICATION_TYPE` (`OZ`, `SA`, `CD`, `SB`, `PL`),
 `APPLICATION#`, `STREET_NUM`, `STREET_NAME`, `STREET_TYPE`,
@@ -173,6 +182,38 @@ Property types: 3,039 private, 328 TCHC, 241 social housing, 3 blank.
 - Current buildings only; demolished buildings disappear, so historical joins
   undercount.
 - Address formats need normalisation (ranges, multiple numbers, suffixes).
+- **Recall limit:** matching this register alone recovers only 39% of the 174
+  approved rental demolitions, and 13% of cases below ten units. It is a
+  useful signal, not a sufficient filter.
+
+---
+
+## 4a. Subsidized Housing Listings (supplementary tenure signal)
+
+**Package:** `subsidized-housing-listings`
+**Datastore resource:** `449a5cf0-af7d-43cc-bff9-4330008f1bd4`
+**Refresh:** annually
+**Licence:** Open Government Licence – Toronto
+
+578 social and affordable housing buildings, split into street name and number
+columns. Used as a supplementary signal for social-housing demolitions; it
+adds little on its own (7 of the 174 known cases) but prevents a social
+housing building being treated as unverified.
+
+**Build the address as** `Building Street Number + Building Address`; the
+dataset separates the number from the street name.
+
+---
+
+## 4b. Tenant Notification for Rent Reduction (evaluated, not used)
+
+**Package:** `tenant-notification-for-rent-reduction`
+**Refresh:** annually
+
+119,864 rows for 2025, but only 92 rows have tenant notices mailed, because the
+dataset covers every residential property with a property-tax change. It is
+not a rental register and should not be used as one. Retained here so the
+negative result is not re-investigated.
 
 ---
 
@@ -188,6 +229,12 @@ Property types: 3,039 private, 328 TCHC, 241 social housing, 3 blank.
 **Observed:** 174 records; approvals by year 2017: 11, 2018: 6, 2019: 19,
 2020: 12, 2021: 9, 2022: 23, 2023: 25, 2024: 28, 2025: 18, 2026: 23.
 
+**Aggregate (2026-12-04):** 7,145 rental homes approved for demolition and
+7,254 approved for replacement. Affordability bands: 4,343 affordable (61%),
+2,303 mid-range (32%), 433 high-end (6%) demolished; 4,583 / 2,263 / 408
+replaced. Wards with the most units demolished: 13 (1,628), 12 (1,095),
+11 (548), 15 (518), 18 (450), 8 (404), 16 (391), 4 (338).
+
 **Fields:** `IBMS Address`, `Address of Existing Rental Building`,
 `RH File Number`, `City Council Approval Date`, `Link to Staff Report`,
 `Amending Application Staff Report Link`, `Type`,
@@ -201,18 +248,34 @@ Property types: 3,039 private, 328 TCHC, 241 social housing, 3 blank.
 - Approved only — useless as an early signal.
 - 6+ units only.
 - Counts are text and need careful parsing.
-- Staff report links point at `secure.toronto.ca/council`, which blocks
-  non-browser clients (HTTP 403) and whose `legdocs` background directories are
-  disallowed by `robots.txt`.
+- 10 records (all 2026, all `te`/`ny`) link directly to a staff-report PDF on
+  `www.toronto.ca/legdocs/...`. These are robots-allowed and returned HTTP 200
+  with valid PDFs on 2026-12-04. The other 164 link to
+  `secure.toronto.ca/council/agenda-item.do`, which returns HTTP 403 to
+  non-browser clients.
 
 ---
 
-## 6. Building permits (secondary, later phase)
+## 6. Building permits (primary existing-building signal)
 
 Packages: `building-permits-active-permits`
 (`108c2bd1-6945-46f6-af92-02f5658ee7f7`) and
-`building-permits-cleared-permits`. Daily refresh, OGL-Toronto. Useful for
-confirming that a demolition actually happened, not for early warning.
+`building-permits-cleared-permits`. Daily refresh, OGL-Toronto.
+
+**Use in Phase 0.1:** addresses with a permit whose `STRUCTURE_TYPE` is
+`Apartment Building` or `Multiple Unit Building` are treated as likely
+multi-unit residential. This recovers 78% of the 174 approved rental
+demolitions, compared with 39% for RentSafeTO. It also flags buildings that
+have since been removed from the rental registry.
+
+**Key fields:** `STREET_NUM`, `STREET_NAME`, `STREET_TYPE`,
+`STREET_DIRECTION`, `APPLICATION_DATE`, `ISSUED_DATE`,
+`DWELLING_UNITS_LOST`, `DWELLING_UNITS_CREATED`, `CURRENT_USE`,
+`STRUCTURE_TYPE`, `DESCRIPTION`, `WORK`, `STATUS`.
+
+**Caveat:** the cleared-permits dataset starts in 2017. A 1960s apartment
+building with no permit since then will not appear, which is why permits alone
+still miss 22% of known cases.
 
 Related: `building-construction-demolition-violations`,
 `multi-tenant-house-licences`, `short-term-rentals-registration`.
@@ -222,12 +285,42 @@ Related: `building-construction-demolition-violations`,
 ## 7. Council and committee records
 
 `https://secure.toronto.ca/council/agenda-item.do?item=...` returns HTTP 403
-to non-browser clients. Planning background documents live under
-`/legdocs/mmis/<year>/<committee>/bgrd/`, which `robots.txt` disallows for
-2009–2026.
+to non-browser clients.
 
-Treat Council records as a manual research source, or seek permission. Do not
-scrape.
+Planning background documents live under
+`/legdocs/mmis/<year>/<committee>/bgrd/`. `robots.txt` disallows that path for
+the committee codes `dg`, `ex`, `sv`, `sx`, `sy` and `sz` (2009–2026). **It does
+not disallow `te`, `ny` or the other planning/community council codes.** Direct
+`te`/`ny` staff-report PDFs returned HTTP 200 and valid PDFs on 2026-12-04, and
+the 164 Isabella report contains the existing-unit, replacement-unit and
+Tenant Assistance Plan details.
+
+OLT decisions are published through CanLII
+(`https://www.canlii.org/en/on/onlt/`), which returns HTTP 403 to non-browser
+clients. The OLT site itself is readable but links out to CanLII for decisions.
+
+Rule of thumb: fetch only paths that `robots.txt` explicitly allows for your
+user agent, identify the crawler, rate-limit, and never touch the disallowed
+committee codes. Treat the 403 agenda pages and CanLII as manual sources.
+
+---
+
+## 7a. Document access summary
+
+| Source | Automated | Manual | Contains unit counts |
+|---|---|---|---|
+| AIC attachments | No (reCAPTCHA) | Yes (browser) | Yes — Housing Issues Report |
+| Council staff reports (`te`, `ny`) | Yes, if the link is direct | Yes | Yes |
+| Council staff reports (`dg`, `ex`, `sv`, `sx`, `sy`, `sz`) | No (`robots.txt`) | Yes | Yes |
+| Council agenda pages | No (403) | Yes (browser) | Links to reports |
+| OLT / CanLII decisions | No (403) | Yes (browser) | Sometimes |
+| Developer-hosted documents | Sometimes | Yes | Sometimes |
+| Rental demolition register | Yes | — | Yes, approved projects only |
+
+Early documents (AIC attachments) still require a person to download and upload
+the file. Late documents (committee staff reports) can be fetched directly where
+`robots.txt` allows and the register supplies a PDF link. Record the URL,
+retrieval time and reviewer either way.
 
 ---
 
@@ -239,7 +332,9 @@ scrape.
 | Ontario CKAN API | None | Yes | OGL-Toronto | Use `package_show` + datastore dumps |
 | AIC document API | reCAPTCHA | **No** | City copyright | Request access |
 | Council agenda pages | None | **No** (403) | City copyright | Manual only |
-| `legdocs` PDFs | None | **No** (robots) | Third-party mixed | Do not scrape |
+| `legdocs` PDFs (`te`, `ny`) | None | Yes | City copyright | robots-allowed; direct links only |
+| `legdocs` PDFs (other committees) | None | **No** (robots) | Third-party mixed | Do not fetch |
+| CanLII / OLT decisions | None | **No** (403) | Publisher terms | Manual only |
 
 **Attribution:** "Contains information licensed under the Open Government
 Licence – Toronto."

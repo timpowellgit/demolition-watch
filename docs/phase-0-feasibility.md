@@ -6,6 +6,13 @@
 system for rental properties facing demolition or redevelopment, using only
 publicly accessible municipal data?
 
+> **Follow-up:** [Phase 0.1](phase-0.1-detection.md) re-tested the detection and
+> classification conclusions in this report against the City's 174 approved
+> rental demolitions. It found that a RentSafeTO-only filter is too narrow
+> (39% recall), that broader text signals perform much better (about 92%), and
+> that reviewing every residential rezoning is the best high-recall queue.
+> Read Phase 0.1 before acting on the MVP shape proposed here.
+
 ---
 
 ## Verdict

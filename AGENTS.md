@@ -5,17 +5,22 @@ not causing harm matter more than shipping fast.
 
 ## Status
 
-Phase 0 is complete. Read `docs/phase-0-feasibility.md` before proposing
-implementation work. Do not build automated document scraping: see
-`docs/decisions/0001-data-access-and-mvp-shape.md`.
+Phase 0 and Phase 0.1 are complete. Read
+`docs/phase-0.1-detection.md` and `docs/decisions/0002-detection-strategy-and-evidence-levels.md`
+before proposing implementation work. Do not build automated document scraping:
+see `docs/decisions/0001-data-access-and-mvp-shape.md`.
 
 ## Commands
 
-There is no application yet. The only runnable code is the verification probe:
+There is no application yet. The runnable code is the verification probe and
+the Phase 0.1 analysis:
 
 ```bash
 python3 scripts/verify_sources.py
 python3 scripts/verify_sources.py --deep
+python3 scripts/phase01_fetch.py
+python3 scripts/phase01_detection.py
+python3 -m unittest scripts/test_addresses.py
 python3 -m compileall scripts
 ```
 
@@ -25,12 +30,20 @@ adding a production dependency.
 ## Rules
 
 - **Never bypass an access control.** The AIC document API is reCAPTCHA-gated
-  by design. Council pages block non-browser clients. `robots.txt` disallows
-  `legdocs` background documents. Do not write a scraper for any of them.
+  by design. Council agenda pages block non-browser clients. `robots.txt`
+  disallows `legdocs` `bgrd` paths for committees `dg`, `ex`, `sv`, `sx`, `sy`
+  and `sz`; it allows `te`, `ny` and the other planning/community council
+  codes. CanLII/OLT decisions block non-browser clients. Do not write a scraper
+  for a gated or disallowed source. A person may open the public page and
+  upload the document; direct `te`/`ny` staff-report PDFs may be fetched within
+  `robots.txt`.
 - **No inference without evidence.** Unknown values stay null. If a rental unit
   count is not documented, the UI says so.
 - **Every extracted claim needs provenance**: source URL, retrieval timestamp,
   document version, and the extractor or reviewer.
+- **Respect the three evidence levels.** Level 1 (application detected),
+  Level 2 (possible rental displacement, unverified) and Level 3 (documented
+  demolition proposal). Never publish Level 2 language as if it were Level 3.
 - **Language safety.** An application is not an approval, an eviction notice,
   or an obligation to leave. Never imply otherwise in code, copy, or metadata.
 - **No personal information** beyond an email address and subscription target.

@@ -4,63 +4,93 @@ An independent, open-source project to detect Toronto rental properties facing
 demolition, redevelopment or tenant displacement — and to tell the people who
 live there before it is too late to act.
 
-**Status: Phase 0 (data feasibility) complete. No production code yet.**
+**Status: Phase 0.1 (detection study) complete. No production code yet.**
 
-The Phase 0 report is the main artefact in this repository:
+Start with the two research reports:
 
-- [Phase 0 findings](docs/phase-0-feasibility.md) — what the City actually
-  publishes, how fresh it is, what cannot be automated, and a conditional
-  go/no-go recommendation.
+- [Phase 0.1 — detection, recall and evidence levels](docs/phase-0.1-detection.md)
+  — how well five detection strategies perform against the City's 174 approved
+  rental demolitions, what the review workload is, and how to publish claims
+  without overstating them.
+- [Phase 0 — data feasibility](docs/phase-0-feasibility.md) — what the City
+  publishes, how fresh it is, and what cannot be automated.
+
+Supporting material:
+
 - [Data source register](docs/data-sources.md) — verified endpoints, fields,
   refresh cadence, licences and access limits.
 - [Competitive landscape](docs/competitive-landscape.md) — what already exists
   in Toronto and where the real gap is.
 - [Decision record 0001](docs/decisions/0001-data-access-and-mvp-shape.md) —
-  why the MVP is narrower than the original specification.
+  data access constraints and why the MVP is narrower than the specification.
+- [Decision record 0002](docs/decisions/0002-detection-strategy-and-evidence-levels.md)
+  — multi-signal detection and the three evidence levels.
 - [Draft City data request](docs/city-data-request.md) — the access ask that
-  unblocks automated document evidence.
+  would remove the manual document step.
 - [Original project specification](docs/specification.md).
 
 ## Headline findings
 
-1. **Application data is open and fresh.** The City's Application Information
-   Centre is backed by a public ArcGIS layer with 15,486 active records,
-   updated the same day, and 1,571 unique applications submitted in the
-   trailing 12 months. The open-data CSV is roughly a month behind it.
-2. **Rental status is not in the application record.** Only about 7% of known
-   rental-demolition applications describe themselves as both "rental" and
-   "demolition" in their structured description.
-3. **Unit counts only exist after approval.** The City publishes rental
-   demolition unit counts quarterly, for approved applications of 6+ units,
-   since 2017. The median gap from application submission to Council approval
-   in that dataset is **807 days**.
-4. **Documents are gated.** The AIC document API requires a reCAPTCHA token;
-   Council agenda pages block non-browser clients; `robots.txt` disallows the
-   planning background-document directories. Unattended document extraction is
-   therefore not available without City permission.
-5. **The early-warning claim is plausible but unproven.** Applications appear
-   in the AIC layer within about a day of submission, long before approval.
-   Whether that precedes landlords' formal notice to tenants cannot be measured
-   from public data.
+1. **Application data is open and fresh.** The AIC ArcGIS layer has 15,486 rows
+   covering 7,417 application folders, showed a submission from the previous
+   day, and carries a description for 7,041 folders. The open-data CSV was 27
+   days behind it.
+2. **RentSafeTO-only detection is not viable.** Matching the rental registry
+   recovers only 39% of the 174 approved rental demolitions, and 13% of cases
+   below ten units. The programme only covers buildings with 3+ storeys and
+   10+ units.
+3. **Multi-signal detection works.** Building permits, rental language and
+   redevelopment language together recover about 92% of known cases. Text
+   alone adds 18 cases that no building record catches, 9 of them small
+   buildings.
+4. **The review load is manageable.** Reviewing every residential rezoning
+   application recovers about 92% of known cases for roughly 100–230 reviews a
+   year — 3–8 hours at two minutes each. The narrower rental-evidence queue is
+   45–115 a year.
+5. **The warning window is long.** Median time from the first rezoning
+   application to Council approval is **796 days** (25th percentile 475, 75th
+   percentile 1,127). An application-level alert is years ahead of the
+   approved-only dataset.
+6. **Documents are gated early and open late.** AIC attachments at application
+   time require a reCAPTCHA token, and Council agenda pages return 403. But
+   committee staff reports for the planning committees `te`/`ny` are
+   robots-allowed and directly downloadable: all 10 direct links in the
+   register returned valid PDFs with unit counts. Early warning still needs the
+   AIC page or a person; late evidence can be automated.
+7. **The approved register supports launch research.** 174 projects since 2017:
+   7,145 rental homes approved for demolition, 7,254 approved for replacement,
+   61% of demolished units in the affordable band. All from open data, with
+   full provenance.
+8. **The early-warning claim is still unproven.** Applications appear within
+   about a day, long before approval, but nothing public records when a
+   landlord notified tenants. That needs a prospective study.
 
 ## Reproduce the numbers
 
-The probe uses only the Python standard library and public endpoints:
+The probes use only the Python standard library and public endpoints.
+
+Phase 0:
 
 ```bash
 python3 scripts/verify_sources.py
-python3 scripts/verify_sources.py --deep   # slower address-match analysis
+python3 scripts/verify_sources.py --deep
 ```
 
-It prints the live counts, freshness, and (with `--deep`) the address-match
-and classification-recall figures quoted in the Phase 0 report. Figures drift
-as the City updates its data; the report records the values observed on
-2026-12-04.
+Phase 0.1:
+
+```bash
+python3 scripts/phase01_fetch.py        # cache public datasets in data/cache/
+python3 scripts/phase01_detection.py    # recall, volume, latency, register stats
+python3 -m unittest scripts/test_addresses.py
+```
+
+Downloaded data is git-ignored. Figures drift as the City updates its data; the
+reports record the values observed on 2026-12-04.
 
 ## Principles
 
 - Evidence over inference: unknown values stay null.
-- Every claim links back to a municipal source.
+- Every published claim carries an evidence level and a source.
 - An application is not an approval, an eviction notice, or an obligation to
   leave. The product must say so plainly, everywhere.
 - No personal information beyond what is necessary to operate notifications.
