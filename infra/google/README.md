@@ -31,9 +31,8 @@ Terraform state private. State contains the key string.
 ## Using the key
 
 The key ships in static HTML. The API restriction permits only Maps Embed.
-Limit `allowed_referrers` to the production site, with localhost enabled only
-while developing. Add `https://demolitionwatch.ca/*` after the domain is
-registered and before switching the public site's origin.
+The default `allowed_referrers` cover demolitionwatch.ca and the existing
+workers.dev address. Enable localhost only while developing.
 
 The exporter reads `DW_GOOGLE_MAPS_KEY`. When it is set, Street View opens an
 on-demand panel. Without it, the same button opens Google Maps. After a new

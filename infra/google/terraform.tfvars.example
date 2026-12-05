@@ -1,5 +1,6 @@
 project_id = "demolition-watch-maps"
 
 allowed_referrers = [
+  "https://demolitionwatch.ca/*",
   "https://demolition-watch.common-record.workers.dev/*",
 ]
