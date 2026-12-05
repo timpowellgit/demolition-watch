@@ -85,6 +85,27 @@ CITIES: dict[str, dict] = {
             for layer in (5, 6, 7, 8, 9, 10, 11)
         ],
     },
+    "mississauga": {
+        "name": "Mississauga",
+        "licence": "City of Mississauga open data",
+        "website": "https://www.mississauga.ca/our-organization/data-and-maps/city-planning-data/",
+        "layers": [{
+            # The service name contains an en dash; keep it percent-encoded.
+            "url": (
+                "https://services6.arcgis.com/hM5ymMLbxIyWTjn2/arcgis/rest/services/"
+                "Growth_Management_%E2%80%93_Active_Development_Applications/FeatureServer/0"
+            ),
+            "fields": {
+                "number": "ApplicationNumber",
+                "address": "SiteAddress",
+                "status": "ApplicationStatus",
+                "type": "ProposedUse",
+                "description": "ApplicationDescription",
+                "submitted": "SubmissionDate",
+                "ward": "Ward",
+            },
+        }],
+    },
     "kingston": {
         "name": "Kingston",
         "licence": "City of Kingston open data",
