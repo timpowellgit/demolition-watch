@@ -74,6 +74,14 @@ account, static assets, routing and compatibility settings. The exported
 the service through browser automation. Do not introduce Terraform to manage
 the same Worker alongside Wrangler.
 
+The custom domain `demolitionwatch.ca` is declared in `wrangler.jsonc`.
+The initial attachment needs Workers Routes Write for the domain's zone.
+After Cloudflare serves the existing production snapshot over HTTPS at the
+new host, set the `free-production` environment's `SITE_URL` to
+`https://demolitionwatch.ca` and publish again. Verify the home page,
+salvage page, RSS, sitemap, and `/public/status.json` at the new origin.
+Keep the existing `workers.dev` hostname available for old links.
+
 `infra/free-production.json` records the separate Neon project, branch,
 endpoint and GitHub environment. The personal accounts are shared with Common
 Record, but project resources, state and credentials are separate. Neon uses
