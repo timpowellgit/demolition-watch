@@ -48,9 +48,9 @@ jobs:
           PERMITS_ONLY: ${{ github.event.schedule == '17 */4 * * *' }}
         run: |
           if [[ "$PERMITS_ONLY" == "true" ]]; then
-            python -m demolition_watch salvage-refresh --skip-if-current
+            timeout 600 python -m demolition_watch salvage-refresh --skip-if-current
           else
-            python -m demolition_watch salvage-refresh
+            timeout 600 python -m demolition_watch salvage-refresh
           fi
           if [[ -s data/salvage-public.json ]]; then
             echo "publish=true" >> "$GITHUB_OUTPUT"
@@ -81,7 +81,7 @@ jobs:
           PY
       - name: Refresh all public sources
         if: steps.salvage.outputs.publish == 'true' && github.event.schedule != '17 */4 * * *'
-        run: python -m demolition_watch ingest --refresh --reuse-unchanged
+        run: timeout 900 python -m demolition_watch ingest --refresh --reuse-unchanged
       - name: Assess automatically
         if: steps.salvage.outputs.publish == 'true' && github.event.schedule != '17 */4 * * *'
         run: python -m demolition_watch assess

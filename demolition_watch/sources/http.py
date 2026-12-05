@@ -26,14 +26,27 @@ def _wait() -> None:
 
 
 def get_bytes(url: str, attempts: int = REQUEST_ATTEMPTS, timeout: int = REQUEST_TIMEOUT) -> bytes:
-    """Fetch *url*, retrying transient failures. Never spoofs a browser."""
+    """Fetch *url*, retrying transient failures. Never spoofs a browser.
+
+    Reads in chunks against a wall-clock deadline: a server that trickles bytes
+    can otherwise keep a socket timeout from ever firing, which is how a
+    two-minute download became a thirty-minute hang in CI.
+    """
     last_error: Exception | None = None
     for attempt in range(attempts):
         _wait()
         request = urllib.request.Request(url, headers={"User-Agent": config.user_agent()})
         try:
+            deadline = time.monotonic() + timeout
+            chunks: list[bytes] = []
             with urllib.request.urlopen(request, timeout=timeout) as response:
-                return response.read()
+                while True:
+                    chunk = response.read(65536)
+                    if not chunk:
+                        return b"".join(chunks)
+                    chunks.append(chunk)
+                    if time.monotonic() > deadline:
+                        raise TimeoutError(f"download exceeded {timeout}s: {url}")
         except urllib.error.HTTPError as error:
             last_error = error
             if error.code not in RETRY_STATUS:
