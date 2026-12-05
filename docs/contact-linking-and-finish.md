@@ -4,45 +4,40 @@ Companion to [salvage-contact-continuation.md](salvage-contact-continuation.md).
 That document says what to do; this one says how to decide, what to record, and
 what "done" means. Written for the next agent picking this up cold.
 
-## 0. Current state (verified 2026-12-05, 17:5x UTC)
+## 0. December 5, 2026 checkpoint
 
-| Fact | Value |
-| --- | --- |
-| `origin/main` | `b73b627` — salvage pages, contact filter, project contacts |
-| Live deployment | built from `405d76d`, **before** salvage merged |
-| Latest successful publish | run `47492064828`, 07:03 UTC |
-| Running now | `47547665227` (`a0dbe48`), full refresh, in progress |
-| Queued behind it | `47549825069` (`b73b627`), the salvage release |
-| `/salvage`, `/salvage-feed.xml` | 404 — expected, see below |
+The four-city salvage page and RSS are live. The next publication includes
+[ten additional permit-to-business matches](https://github.com/timpowellgit/demolition-watch/pull/14)
+and [four-city freshness checks](https://github.com/timpowellgit/demolition-watch/pull/15).
+From 3,037 current and cleared permit/address records, a local snapshot
+rendered 23 verified contacts on active permits, up from 13. One is the
+awarded prime contractor for demolition. The other new matches are business
+or project offices. The subcontractor on the awarded project is unknown.
 
-**The 404s are not a bug.** The workflow's concurrency group `free-public-release`
-does not cancel in progress (`cancel-in-progress: false`), so the salvage run
-waits for the refresh that started earlier. The deployed asset tree is simply
-the pre-salvage one. `public/status.json` confirms it: it has no `salvage_as_of`
-or `salvage_source_version`, which only the salvage export writes.
-
-Do not redeploy to "fix" the 404. Confirm the queue instead:
+The production database was backed up, the dump was restored into an isolated
+PostgreSQL database, and migrations 8–10 were applied and verified on
+production. Watch the [post-migration run](https://github.com/timpowellgit/demolition-watch/actions/runs/47581462061)
+and the [newest publish](https://github.com/timpowellgit/demolition-watch/actions/runs/47582062354).
+Superseded pending runs may be cancelled by the workflow's concurrency group.
 
 ```sh
 repo=timpowellgit/demolition-watch
 gh run list --repo "$repo" --workflow publish-free.yml --limit 5 \
   --json databaseId,headSha,status,conclusion,createdAt,event
-gh run watch 47549825069 --repo "$repo" --exit-status --interval 30
-```
-
-Success looks like: that run completes, then
-
-```sh
 site=https://demolition-watch.common-record.workers.dev
-curl -fsS "$site/public/status.json" | jq '{salvage_as_of,salvage_source_version}'
-curl -fsS -o /dev/null -w '%{http_code}\n' "$site/salvage"          # 200
-curl -fsS "$site/salvage-feed.xml" | head -c 120                     # <rss ...>
+curl -fsS "$site/public/status.json" | jq '{generated_at,salvage_as_of,salvage_source_version}'
+curl -fsS "$site/salvage" | rg 'Pre-Eng Contracting|Awarded demolition prime contractor'
+curl -fsS "$site/salvage-feed.xml" | head -c 120
 ```
 
-If the queued run fails, read `gh run view <id> --log-failed` and fix the first
-failing step before dispatching again. If it never starts because the refresh
-is wedged, `gh run cancel 47547665227` is the lever — but cancelling the full
-refresh means the day's data is not refreshed, so prefer waiting.
+### Evidence from the contact pilot
+
+| Permit or company | What the sources established | How to use it |
+| --- | --- | --- |
+| 721 Royal York Road, `25 261592 DEM` | The school board awarded the site-specific demolition contract to Pre-Eng Contracting on November 23. A company-authored letter supplies its generic phone and inbox. | Publish as **awarded prime contractor for demolition**. Use the award date for lead recency and retain the January permit issue date. [Award](https://tcdsb.bidsandtenders.ca/Module/Tenders/en/Tender/Detail/799e51df-6c36-4ea6-9dea-e5c600f3b1d7#Awarded) · [Business contact](https://www.tdsb.on.ca/portals/0/aboutus/facilityservices/docs/GSCSA_Letter_to_Neighbors.pdf#page=1) |
+| 1972 Brimley Road, `26 277119 DEM` | The permit lists **1970 Brimley TP Corp.**, federal corporation `18156115`, CRA BN `794541649`. **1972 Brimley TP Corp.** also exists, with different IDs. | Use both as a negative-control fixture. Formatted strings and nearby address numbers can point to separate entities. The exact listed entity still has no verified contact route for this permit. [1970 corporation](https://ised-isde.canada.ca/cc/lgcy/api/corporations/18156115.json) · [1972 corporation](https://ised-isde.canada.ca/cc/lgcy/api/corporations/18156123.json) |
+| 174 Church Street, `25 173961 DEM` | Toronto lists a numbered builder. Tera Vie has a portfolio entry and appeared in the public record for the same development. | Document the project association for follow-up. Verify current involvement before publishing a referral. The evidence establishes neither a corporate alias nor the demolition contractor. [Project page](https://teravie.ca/projects-174-church-st) · [Community Council](https://secure.toronto.ca/council/agenda-item.do?item=2026.EY30.4) |
+| 2095 Keele Street and 123 Betty Ann Drive | The exact permit builders and addresses were found. No independent public contact route verified. | Keep the permits in the numbered-entity and property-company research sample. |
 
 ## 1. What "linked to a contact" means
 
@@ -64,7 +59,8 @@ a higher level "seems likely".
 | L3 | Verified office channel for that role | L2 plus the entity's own published phone/email/form |
 | L4 | Confirmed demolition contractor | L3 where the documented scope is demolition/deconstruction at this exact site and phase |
 
-Only L3 and L4 are publishable as contacts. L2 alone is a lead, not a route.
+L3 and L4 are publishable as contacts. Record a documented prime award with
+its exact role at L3 when subcontracting or on-site crew is unknown.
 
 What does **not** establish a link, on its own:
 
@@ -143,18 +139,18 @@ short, fill from the next most recent and report the real mix.
 | Outcome | Meaning |
 | --- | --- |
 | `confirmed_contractor` | L4 |
+| `awarded_prime` | L3, documented prime award for demolition |
 | `verified_office` | L3, role explicitly stated |
 | `notice_only` | L1 |
 | `none` | L0 |
 
 Also record: distinct reachable businesses, median minutes per project, and a
 false-match log (address range, direction, stale record, wrong phase, shared
-consultant). The baseline to beat is three offices across 11 permit/address
-pairs, and zero confirmed demolition contractors.
+consultant). Compare new batches against the 23 sourced permit/address cards in the December 5 checkpoint. Report project counts separately because several permits can share a contact.
 
-**Success threshold for automating anything:** at least ten verified L3/L4
-routes, with at least three found by the same repeatable source. Below that,
-keep it manual.
+Automate a source when the observed yield, false matches, maintenance effort,
+and reuse terms justify it. Increase identity coverage and project-contact
+coverage as separate metrics.
 
 ## 4. Sources, and what each can prove
 
@@ -170,23 +166,27 @@ keep it manual.
 | Residential Infill notice | that a builder must post contact on site | any contact the tracker may publish |
 | Lobbyist Registry (open data) | a candidate connection between an address and an organisation | that the organisation is responsible for the work |
 
-**Manual only:** business registries, general search engines, permit-status
-pages, council agenda attachments, tribunal decisions. **Never** bypass an
+**Manual only:** search-only registries, general search engines, permit-status
+pages, council agenda attachments, tribunal decisions. Use explicitly published APIs or bulk datasets according to their terms. **Never** bypass an
 access control or scrape a gated source — see `AGENTS.md`.
 
-## 5. Automation candidate (one, after the pilot)
+## 5. Reusable contact resolver pilot
 
-The Lobbyist Registry bulk download is the only source that plausibly supports
-candidate generation without scraping. Prototype it locally:
+Use a local database first. Store each registration number as a string
+qualified by issuing authority and identifier scheme. Preserve source URL,
+retrieval timestamp, version, licence and reviewer. Model business identity,
+the business's role at an exact municipal permit and work phase, and a public
+office channel as separate claims.
 
-- normalise the address in the registry's subject/beneficiary fields;
-- match only exact numbers, or ranges whose parcels are confirmed elsewhere;
-- treat a match as a **candidate**, never as evidence;
-- keep natural-person records and raw registry text out of the repo and the
-  published export.
-
-Only add a tool if §3's threshold is met. A candidate generator that produces
-leads nobody verifies is worse than the manual queue.
+Start with the federal [Corporations Canada API](https://ised-isde.canada.ca/site/corporations-canada/en/data-services)
+for exact federal IDs or verified CRA BNs. Test [OpenCorporates Ontario](https://knowledge.opencorporates.com/knowledge-base/ca_on/)
+for legal identity after confirming the intended use and licensing, and use the
+[Toronto Lobbyist Registry](https://open.toronto.ca/dataset/lobbyist-registry/)
+or [lobbyTO bulk data](https://lobbyto.ca/api) for site and organization
+candidates. Name and address matches generate candidates for independent
+verification. Exact job and role evidence still comes from awards, planning
+records, notices and first-party project pages. Export only accepted links in
+the tracker format. Retain public business channels only.
 
 ## 6. Publishing
 
@@ -194,14 +194,13 @@ leads nobody verifies is worse than the manual queue.
   the fields already rendered by `demolition_watch/web/templates/salvage.html`
   (`project`, `role`, `business`, `phone`, `email`, `website`, `evidence`,
   `address_evidence`, `evidence_label`, `evidence_date`, `verified`, `permits`).
-- `salvage.attach_project_contacts` exposes one `project_contact` per record.
-  If a project gains a real demolition contractor, use the exact role
-  `Demolition contractor`, keep the office referral in the research record, and
-  make the contractor the primary contact. Do not emit two contacts on one card
-  without migrating the template and the contact filter together.
-- The template currently renders phone and email unconditionally. Make each
-  link conditional and label a form link as a form before publishing a
-  single-channel contact.
+- `salvage.attach_project_contacts` publishes role-labelled `project_contacts`
+  and a primary `project_contact`. The source JSON accepts a flat entry or a
+  `contacts` list. Use `Demolition contractor` for verified crew scope and
+  `Awarded prime contractor for demolition` for a documented prime award.
+  Record a verified award date in `awarded_on`. Keep the permit's own issue date
+  for RSS. Add `contact_source` when the phone or inbox is independently sourced
+  and `form` when the organization provides a public inquiry form.
 - Run `python -m unittest discover -s tests -p test_salvage.py`, then the full
   suite. Rebuild a local export and check: genuine additions, unchanged
   exact-address matches, rejected mismatches, role labels, working links, and
@@ -223,18 +222,14 @@ leads nobody verifies is worse than the manual queue.
 - [ ] 30 projects researched with the stratified sample recorded.
 - [ ] Every row has level, role, evidence URL, channel source and checked date.
 - [ ] Verified rows published; unverified rows left in the scratch file.
-- [ ] Counts reported by project and by permit/address pair, against the
-      11/387 baseline.
+- [ ] Counts reported by project and by permit/address pair, against the baseline in the checkpoint.
 - [ ] False-match log written up.
-- [ ] A recommendation: automate the lobbyist-registry candidate step, or keep
-      the manual queue.
+- [ ] A recommendation on which sources are worth maintaining as integrations.
 
 ## 8. Open decisions for the human
 
-1. **Two roles on one card** — contractor plus office referral — or one primary
-   contact per project? The template and filter need changing together if both.
-2. **Numbered companies** — publish the entity at L2 with no channel, or hide
+1. **Numbered companies** — publish the entity at L2 with no channel, or hide
    them until an L3 link exists?
-3. **Permits-only dispatch** — if contact-only edits keep waiting behind the
+2. **Permits-only dispatch** — if contact-only edits keep waiting behind the
    daily refresh, add a tested manual mode that regenerates the export without
    reimporting City sources.
