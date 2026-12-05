@@ -120,8 +120,10 @@ dl.meta dd { margin: 0; }
 footer.site { border-top: 1px solid var(--line); background: var(--card); padding: 28px 0 40px; font-size: .87rem; color: var(--muted); }
 footer.site p { max-width: 80ch; }
 
-.grid-2 { display: grid; grid-template-columns: 1.6fr 1fr; gap: 20px; align-items: start; }
-@media (max-width: 760px) { .grid-2 { grid-template-columns: 1fr; } }
+.grid-2 { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.grid-2 > * { min-width: 0; }
+input, select, textarea { max-width: 100%; }
+@media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
 
 .pagination { display: flex; justify-content: space-between; margin-top: 20px; }
 
