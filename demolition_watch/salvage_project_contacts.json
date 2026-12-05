@@ -20,7 +20,8 @@
       "26 159914 DEM": "255 VIEWMOUNT AVE",
       "26 159929 DEM": "259 VIEWMOUNT AVE",
       "26 159949 DEM": "263 VIEWMOUNT AVE"
-    }
+    },
+    "type": "named"
   },
   {
     "project": "Henning Avenue development",
@@ -36,7 +37,8 @@
     "verified": "2026-12-05",
     "permits": {
       "25 167778 DEM": "33 HENNING AVE"
-    }
+    },
+    "type": "named"
   },
   {
     "project": "Yonge North Subway Extension",
@@ -52,6 +54,7 @@
     "permits": {
       "26 278547 DEM": "14 NIPIGON AVE",
       "26 278600 DEM": "16 NIPIGON AVE"
-    }
+    },
+    "type": "named"
   }
 ]

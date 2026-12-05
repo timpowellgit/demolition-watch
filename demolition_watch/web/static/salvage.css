@@ -67,3 +67,18 @@
   .salvage-filters { gap: 8px; }
   .salvage-record-head { flex-wrap: wrap; }
 }
+
+.salvage-referral-muted { background: #f2efe6; }
+.contact-project { font-weight: 600; }
+.contact-row { padding: 8px 0; border-top: 1px solid rgba(0,0,0,.09); }
+.contact-row:first-of-type { border-top: 0; }
+.contact-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.contact-role, .contact-type {
+  display: inline-block; padding: 1px 7px; border-radius: 999px;
+  font-size: .72rem; letter-spacing: .02em; text-transform: uppercase;
+  background: rgba(0,0,0,.06); color: inherit;
+}
+.contact-type { background: #e7e1d2; }
+.contact-links { display: flex; flex-wrap: wrap; gap: 10px; }
+.contact-links a { font-weight: 600; }
+.contact-evidence, .contact-ask, .contact-builder { font-size: .8rem; }
