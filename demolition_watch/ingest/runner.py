@@ -216,7 +216,7 @@ def run_city(city: str) -> SourceResult:
         raise KeyError(f"unknown city {city!r}")
     conn = db.connect("app")
     source = f"city:{city}"
-    run_id = _start_run(conn, source, municipalities.CITIES[city]["layer"])
+    run_id = _start_run(conn, source, municipalities.CITIES[city]["layers"][0]["url"])
     try:
         rows = municipalities.collect(city)
         written = loaders.load_municipal_applications(conn, rows, run_id)

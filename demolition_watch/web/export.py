@@ -52,7 +52,7 @@ def source_status(conn: psycopg.Connection, max_age_hours: float) -> dict:
     }
 
 
-def public_index(conn: psycopg.Connection) -> list[dict]:
+def public_index(conn: psycopg.Connection, since: str | None = None) -> list[dict]:
     """Explicit public fields only; never export whole tables or SELECT * to JSON."""
     with conn.cursor() as cursor:
         cursor.execute(
@@ -69,8 +69,13 @@ def public_index(conn: psycopg.Connection) -> list[dict]:
                 and pl.entity_type in ('application', 'demolition_approval')
             left join application a on pl.entity_type = 'application' and a.id = pl.entity_id
             left join candidate_assessment ca on ca.application_id = a.id and ca.is_current
-            group by p.id order by p.id
-            """
+            group by p.id
+            having (%(since)s::date is null
+                    or max(a.submitted_at) >= %(since)s::date
+                    or bool_or(pl.entity_type = 'demolition_approval'))
+            order by p.id
+            """,
+            {"since": since},
         )
         rows = cursor.fetchall()
     conn.rollback()
@@ -92,7 +97,13 @@ def validate_assets(output: pathlib.Path) -> dict:
     return {"files": len(files), "bytes": sum(path.stat().st_size for path in files)}
 
 
-def export_site(output: pathlib.Path, *, max_age_hours: float = 36, limit: int | None = None) -> dict:
+def export_site(
+    output: pathlib.Path,
+    *,
+    max_age_hours: float = 36,
+    limit: int | None = None,
+    since: str | None = None,
+) -> dict:
     """Render a fresh directory. A limited export is a local preview, never deploy it."""
     origin = urlsplit(config.SITE_URL)
     if origin.scheme not in ("http", "https") or not origin.netloc or origin.path not in ("", "/"):
@@ -109,7 +120,7 @@ def export_site(output: pathlib.Path, *, max_age_hours: float = 36, limit: int |
         conn.execute("set default_transaction_read_only = on")
         conn.commit()
         status = source_status(conn, max_age_hours)
-        rows = public_index(conn)
+        rows = public_index(conn, since)
         if limit is not None:
             rows = rows[:limit]
         if not rows:

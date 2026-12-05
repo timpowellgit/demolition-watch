@@ -281,6 +281,7 @@ def main(argv: list[str] | None = None) -> int:
 
     export_parser = subparsers.add_parser("export", help="build the free public static release")
     export_parser.add_argument("--output", default="dist")
+    export_parser.add_argument("--since", help="only properties with an application on or after this date")
     export_parser.add_argument("--max-age-hours", type=float, default=36)
     export_parser.add_argument("--limit", type=int, help="local preview only: limit property pages")
 
@@ -300,7 +301,12 @@ def main(argv: list[str] | None = None) -> int:
         from demolition_watch.web.export import export_site
 
         try:
-            result = export_site(pathlib.Path(args.output), max_age_hours=args.max_age_hours, limit=args.limit)
+            result = export_site(
+                pathlib.Path(args.output),
+                max_age_hours=args.max_age_hours,
+                limit=args.limit,
+                since=args.since,
+            )
         except ValueError as error:
             print(str(error), file=sys.stderr)
             return 1
