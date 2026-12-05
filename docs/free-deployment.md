@@ -6,6 +6,11 @@ document upload and email subscriptions are Phase 2. Unverified flags remain
 explicitly unverified. The existing review implementation remains available
 locally but is not part of the hosted site.
 
+The initial public snapshot is live at
+[demolition-watch.common-record.workers.dev](https://demolition-watch.common-record.workers.dev).
+Automatic refresh is a separate activation step; do not describe it as running
+until a hosted refresh and publication have succeeded.
+
 ## Architecture and budget
 
 Daily GitHub Actions → existing Python ingestion/assessment → Neon Free
@@ -57,23 +62,101 @@ or failed ingestion. It creates an allowlisted asset tree and never copies
 read-only. Reviewable property content, public municipal descriptions and City
 register counts remain public; private document binaries never leave the laptop.
 
-## One-time account setup
+## Infrastructure and secrets as code
+
+`wrangler.jsonc` is the source of truth for Cloudflare's Worker identity,
+account, static assets, routing and compatibility settings. The exported
+`_headers` file manages response policy. Deploy with Wrangler; do not configure
+the service through browser automation. Do not introduce Terraform to manage
+the same Worker alongside Wrangler.
+
+`infra/free-production.json` records the separate Neon project, branch,
+endpoint and GitHub environment. The personal accounts are shared with Common
+Record, but project resources, state and credentials are separate. Neon uses
+0.25 CU and its Free plan's default automatic suspension.
+
+`scripts/setup_free_production.py` validates the exact project identity, stores
+database credentials in personal 1Password, applies migrations separately,
+creates the limited runtime role, and prepares the GitHub environment. With
+`--seed-from-env` it preserves existing published property IDs by copying only
+allowlisted public tables into an empty destination. It omits subscriber,
+notification, private review and document tables. It refuses to seed over a
+populated database. Local snapshot paths and failure traces are not copied.
+
+```bash
+.venv/bin/python scripts/setup_free_production.py \
+  --op-account <personal-account-id> --contact <project-contact-email>
+```
+
+Only non-secret identifiers are committed. Runtime credentials are stored in
+`DemolitionWatchDeploy/neon-runtime`; migration credentials are in
+`DemolitionWatchInfra/neon-migrations`. The CI service account can read only
+`DemolitionWatchDeploy`, cannot change items, and cannot read the migration
+vault or its own bootstrap token. That bootstrap token is stored in the
+personal-only `Personal/demolition-watch-github-service-account` item and copied
+to GitHub's protected secret storage. Only the `main` branch can use the
+production environment. No resolved `.env` is created.
+
+Local commands select the personally owned account explicitly:
+
+```bash
+DW_OP_ACCOUNT=<personal-account-id> scripts/with-1password.sh runtime \
+  .venv/bin/python -m demolition_watch stats
+```
+
+`config/onepassword.*.env` contains references only. The wrapper refuses an
+implicit account or inherited service-account credentials. Database URIs
+require TLS certificate and hostname verification. When binary libpq cannot
+locate the OS CA bundle, supply the trusted bundle through `SSL_CERT_FILE`;
+never disable certificate verification.
+
+### Cloudflare credential bootstrap
+
+The declared deploy policy is `infra/cloudflare-deploy-token.json`: Worker
+script deployment in the existing personal account, no billing rights.
+`scripts/provision_cloudflare_token.py` plans or applies that policy using the
+Cloudflare API and stores the result directly in personal 1Password. It never
+prints the token or puts it in a local file or Terraform state.
+
+```bash
+.venv/bin/python scripts/provision_cloudflare_token.py --op-account <personal-account-id>
+DW_OP_ACCOUNT=<personal-account-id> scripts/with-1password.sh cloudflare-bootstrap \
+  .venv/bin/python scripts/provision_cloudflare_token.py \
+  --op-account <personal-account-id> --apply
+```
+
+The one-time parent credential belongs in
+`DemolitionWatchInfra/cloudflare-token-bootstrap/credential`. It needs API
+Tokens Write plus authority for the declared Worker permission. The limited
+Wrangler OAuth login cannot mint API tokens; having a signed-in browser does
+not supply an API bootstrap credential. Alternatively, an existing dedicated
+deploy token can be placed directly in
+`DemolitionWatchDeploy/cloudflare-worker-deploy/credential`.
+
+The application and its settings are managed through code; initial account
+authentication and supplying the bootstrap credential are operator actions.
+No browser-controlled infrastructure changes are required.
+
+The initial dedicated deployment token was created through the account UI as
+an explicitly authorized one-time credential bootstrap and saved directly in
+the personal deployment vault. Its only permission is Workers Scripts Edit
+for the declared account. All service configuration and deployments use code.
+
+### Initial public deployment
 
 1. Confirm the existing personal Cloudflare and Neon accounts are on free
    plans for these resources. Identify the Cloudflare `workers.dev` subdomain.
-2. Create a separate Neon Free project for Demolition Watch. With its owner
-   connection, create a non-owner `demolition_watch_app` login, revoke public
-   schema creation, grant schema usage and default table/sequence privileges
-   as in `docker/initdb/01-app-role.sh`. Run `python -m demolition_watch db init`
-   **once as the owner** to apply the existing migrations. Keep the owner
-   connection outside the daily workflow.
+2. Provision the separate Neon Free project and run the setup script above.
+   Keep the owner connection outside the daily workflow.
 3. Use the new runtime connection for ingestion and export. Do not copy Common
-   Record's database URI. Initial ingestion recreates the public dataset in
-   the new project; the existing local database is not overwritten or uploaded.
-4. Sign into Cloudflare locally with `npx wrangler login`, selecting the
-   personal account. Build the full export with the correct `SITE_URL`, then
-   deploy with `npx wrangler deploy`. `wrangler.jsonc` deploys static assets
-   only; no Python process or Worker script is hosted.
+   Record's database URI. The initial seed copies only allowlisted public data
+   to preserve already published address IDs. The local database is unchanged;
+   no subscribers, private reviews or uploaded documents are transferred.
+4. Inject the deployment token from personal 1Password and run
+   `npx wrangler deploy`. The initial bootstrap deployment used the operator's
+   limited Wrangler OAuth login, stored encrypted with its key in the OS
+   keychain. `wrangler.jsonc` deploys static assets only; no Python process or
+   application Worker script is hosted.
 5. Verify the actual public URL: search an address, open its property page,
    use map level/year/status filters, inspect the approval statistics and RSS,
    check `/public/status.json`, and confirm `/admin` and `/subscribe` return 404.
@@ -87,8 +170,7 @@ In GitHub create an environment named `free-production` with:
 
 | Kind | Name | Value |
 | --- | --- | --- |
-| Secret | `DW_RUNTIME_DATABASE_URL` | New project's least-privilege connection, with TLS |
-| Secret | `CLOUDFLARE_API_TOKEN` | New deploy token scoped to this account's required Worker permissions |
+| Secret | `OP_SERVICE_ACCOUNT_TOKEN` | Read-only access to the project's deployment vault only |
 | Variable | `CLOUDFLARE_ACCOUNT_ID` | Existing personal Cloudflare account ID |
 | Variable | `SITE_URL` | Actual HTTPS origin of the new site |
 | Variable | `DW_CONTACT` | Project contact address used in City requests |
@@ -100,7 +182,8 @@ assesses, exports, verifies free asset limits, deploys and checks that the live
 snapshot matches the build. A failed refresh/export does not deploy over the
 last good public release. Keep GitHub failed-workflow notifications enabled.
 
-The scheduled run is at 05:23 UTC daily. GitHub schedules are best-effort and
+The workflow loads the runtime database URI and Cloudflare deployment token
+from personal 1Password at execution time. The scheduled run is at 05:23 UTC daily. GitHub schedules are best-effort and
 can be delayed; public-repository schedules can be disabled after inactivity.
 Check workflow notifications and the visible timestamp. The site warns in the
 browser if the snapshot is older than 36 hours. This does not pretend to be a

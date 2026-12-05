@@ -27,12 +27,12 @@ jobs:
     timeout-minutes: 60
     environment: free-production
     env:
-      APP_DATABASE_URL: ${{ secrets.DW_RUNTIME_DATABASE_URL }}
       DATABASE_URL: ''
       SITE_URL: ${{ vars.SITE_URL }}
       DW_CONTACT: ${{ vars.DW_CONTACT }}
       DW_EMAIL_ENABLED: '0'
       DW_DATA_DIR: data
+      SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -42,6 +42,12 @@ jobs:
         with:
           node-version: '22'
       - run: pip install -r requirements.txt
+      - name: Load only deployment secrets from personal 1Password
+        uses: 1password/load-secrets-action@v5
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+          APP_DATABASE_URL: op://DemolitionWatchDeploy/neon-runtime/uri
+          CLOUDFLARE_API_TOKEN: op://DemolitionWatchDeploy/cloudflare-worker-deploy/credential
       - name: Check required setup
         run: |
           python - <<'PY'
@@ -61,7 +67,6 @@ jobs:
       - name: Publish static assets only
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: npx --yes wrangler@4.171.0 deploy
       - name: Check the published snapshot
         run: |

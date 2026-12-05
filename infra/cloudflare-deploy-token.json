@@ -1,0 +1,6 @@
+{
+  "name": "demolition-watch-github-deploy",
+  "account_id": "3ab255f27a8d6e9d4ef9fa11818da326",
+  "permissions": ["Workers Scripts Write"],
+  "onepassword_destination": "op://DemolitionWatchDeploy/cloudflare-worker-deploy/credential"
+}
