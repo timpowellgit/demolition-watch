@@ -9,6 +9,7 @@
   const work = document.getElementById("salvage-work");
   const stage = document.getElementById("salvage-stage");
   const masonry = document.getElementById("salvage-masonry");
+  const city = document.getElementById("salvage-city");
   const contactFilter = document.getElementById("salvage-contact");
   const savedOnly = document.getElementById("salvage-saved");
   const empty = document.getElementById("salvage-empty");
@@ -45,7 +46,7 @@
       id, element, heading, streetView, locate, coordinates,
       text: element.textContent.toLowerCase().replace(/\s+/g, " "),
       age: (today - Date.parse(details.activity)) / 86400000,
-      stage: details.stage, work: details.work, masonry: details.masonry === "true",
+      stage: details.stage, work: details.work, city: details.city || "", masonry: details.masonry === "true",
       hasContact: details.hasContact === "true",
       roles: (details.contactRoles || "").split("|").filter(Boolean),
       types: (details.contactTypes || "").split("|").filter(Boolean),
@@ -109,6 +110,7 @@
         && (!work.value || record.work === work.value)
         && (stage.value === "active" ? record.stage !== "cleared" : record.stage === stage.value)
         && (!masonry.checked || record.masonry)
+        && (!city?.value || record.city === city.value)
         && contactMatches(record, contactFilter.value)
         && (!savedOnly.checked || saved.has(record.id))
         && words.every(word => record.text.includes(word));

@@ -51,3 +51,25 @@ not ready.
   which means more false positives in cities with lots of redevelopment.
 - The static export currently assumes one city in the title, the sitemap and
   the about page. Multi-city needs a city dimension in the URL and the copy.
+
+## Salvage sources outside Toronto
+
+The brick-salvage tracker reads demolition permits, not planning applications.
+Toronto publishes these through CKAN; other cities publish them differently.
+
+| City | Source | Shape | Status |
+|---|---|---|---|
+| Hamilton | [Building and Demolition Permits 2017 to present](https://services.arcgis.com/rYz782eMbySr2srL/arcgis/rest/services/Building_and_Demolition_Permits_2017_to_Present/FeatureServer/6) | Table: permit number, address, work class, dates, status, description. No coordinates. **Newest row is December 2023.** | Adapter written, disabled until the feed updates |
+| Brampton | Building_Permits layer | Fields not yet mapped for demolition work | Candidate |
+| Mississauga | Issued_Building_Permits | Fields not yet mapped | Candidate |
+| Oakville, Kingston | Building permits layers exist | Fields not yet mapped | Candidate |
+
+Hamilton's date fields reject server-side comparisons, so the adapter fetches
+demolition rows newest-first and stops once a page falls outside the window.
+Its records carry no latitude or longitude, so they appear in the list and not
+on the map.
+
+The feed itself is the blocker: its newest permit is 2023-12-20, so a rolling
+12-month tracker would only ever show nothing. The mapping and tests are kept,
+and the refresh call is commented out with that reason, so nobody re-discovers
+this the hard way.

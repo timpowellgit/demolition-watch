@@ -36,6 +36,14 @@
         <option value="365">Last 12 months</option>
       </select>
     </label>
+    {% if snapshot.cities|length > 1 %}
+    <label>City
+      <select id="salvage-city">
+        <option value="">All cities</option>
+        {% for city in snapshot.cities %}<option value="{{ city }}">{{ city }}</option>{% endfor %}
+      </select>
+    </label>
+    {% endif %}
     <label>Work
       <select id="salvage-work">
         <option value="">All demolition work</option>
@@ -96,13 +104,14 @@
         {% for record in snapshot.records %}
         <li id="lead-{{ record.id }}" class="salvage-record" data-id="{{ record.id }}" data-activity="{{ record.activity }}"
             {% if record.masonry_mentioned %}data-masonry="true"{% endif %}
+            data-city="{{ record.city }}"
             {% if record.project_contacts and record.stage != 'cleared' %}data-has-contact="true" data-contact-roles="{{ record.contact_roles|join('|') }}" data-contact-types="{{ record.contact_types|join('|') }}"{% endif %}
             {% if record.builder and record.stage != 'cleared' %}data-permit-builder="true"{% endif %}
             data-stage="{{ record.stage }}" data-work="{{ 'interior' if 'interior' in record.work|lower else 'building' }}"
             {% if record.latitude is not none and record.longitude is not none %}data-lat="{{ record.latitude }}" data-lng="{{ record.longitude }}"{% endif %}>
           <div class="salvage-record-head">
             <div>
-              <p class="eyebrow">{{ record.ward or 'Toronto' }}</p>
+              <p class="eyebrow">{{ record.city }}{% if record.ward %} · {{ record.ward }}{% endif %}</p>
               <h2 class="lead-address" tabindex="-1">{{ record.address }}</h2>
               <p class="record-meta">{{ record.number }}{% if record.revision and record.revision != '00' %} · Rev {{ record.revision }}{% endif %} · {{ record.work }}{% if record.structure %} · {{ record.structure }}{% endif %}</p>
             </div>

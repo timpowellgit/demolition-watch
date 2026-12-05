@@ -10,6 +10,7 @@ import json
 import math
 import re
 import tempfile
+import urllib.parse
 from pathlib import Path
 from urllib.parse import urlencode
 from xml.etree import ElementTree
@@ -436,6 +437,95 @@ def attach_project_contacts(records: list[dict]) -> None:
             record["contact_types"] = sorted({item["type"] for item in people})
 
 
+HAMILTON_TABLE = (
+    "https://services.arcgis.com/rYz782eMbySr2srL/arcgis/rest/services/"
+    "Building_and_Demolition_Permits_2017_to_Present/FeatureServer/6"
+)
+
+
+def download_hamilton_permits(since: dt.date) -> list[dict]:
+    """Hamilton publishes demolition permits as a table, with no coordinates.
+
+    Its date fields reject server-side comparisons, so fetch the demolition
+    rows newest-first and stop once the page is older than the window.
+    """
+    rows: list[dict] = []
+    offset = 0
+    while True:
+        params = {
+            "where": "WORKCLASS LIKE '%Demolition%'",
+            "outFields": "*",
+            "resultOffset": offset,
+            "resultRecordCount": 2000,
+            "orderByFields": "APPLIEDDATE DESC",
+            "f": "json",
+        }
+        payload = http.get_json(f"{HAMILTON_TABLE}/query?{urllib.parse.urlencode(params)}")
+        batch = [feature["attributes"] for feature in payload.get("features", [])]
+        if not batch:
+            return rows
+        rows.extend(batch)
+        oldest = to_date(batch[-1].get("APPLIEDDATE")) or to_date(batch[-1].get("ISSUEDDATE"))
+        if len(batch) < 2000 or (oldest and oldest < since):
+            return [
+                row for row in rows
+                if (to_date(row.get("ISSUEDDATE")) or to_date(row.get("APPLIEDDATE")) or since) >= since
+            ]
+        offset += 2000
+
+
+def hamilton_record(row: dict) -> dict | None:
+    address = clean(row.get("ORIGINALADDRESS1"))
+    number = clean(row.get("PERMITNUMBER"))
+    if not address or not number:
+        return None
+    applied = to_date(row.get("APPLIEDDATE"))
+    issued = to_date(row.get("ISSUEDDATE"))
+    activity = issued or applied
+    if not activity:
+        return None
+    status = clean(row.get("STATUSCURRENT")) or "Status unlisted"
+    workclass = (row.get("WORKCLASS") or "").lower()
+    scope = "Partial or accessory structure" if "partial" in workclass else "Whole building described"
+    closed = status.lower() in ("closed", "cancelled", "canceled")
+    record = {
+        "id": hashlib.sha256(f"hamilton|{number}".encode()).hexdigest()[:16],
+        "number": number,
+        "revision": None,
+        "address": f"{address.upper()}, HAMILTON",
+        "city": "Hamilton",
+        "work": "Demolition",
+        "scope": scope,
+        "status": status,
+        "stage": "cleared" if closed else ("issued" if issued else "other"),
+        "structure": clean(row.get("PERMITCLASS")),
+        "current_use": None,
+        "proposed_use": None,
+        "purpose": None,
+        "builder": None,
+        "masonry_mentioned": bool(MATERIALS.search(row.get("DESCRIPTION") or "")),
+        "existing_materials": [],
+        "other_materials": [],
+        "filed": applied.isoformat() if applied else None,
+        "issued": issued.isoformat() if issued else None,
+        "closed": to_date(row.get("COMPLETEDDATE")).isoformat() if closed and to_date(row.get("COMPLETEDDATE")) else None,
+        "source": HAMILTON_TABLE.rsplit("/", 1)[0],
+        "activity": activity.isoformat(),
+        "latitude": None,
+        "longitude": None,
+        "ward": None,
+        "street_view": None,
+        "maps": search_map_url(f"{address}, Hamilton"),
+        "demolition_area": None,
+        "rental_building": None,
+        "heritage": [],
+        "related": [],
+        "same_permit_addresses": [],
+        "description": clean(row.get("DESCRIPTION")),
+    }
+    return record
+
+
 def snapshot_path() -> Path:
     return config.DATA_DIR / "salvage-public.json"
 
@@ -480,10 +570,23 @@ def refresh(*, skip_if_current: bool = False) -> dict | None:
         record = public_record(row, address, date, points.get(point_id(row), {}))
         record["related"] = related_permits(companion.get(point_id(row), []), address, record["number"])
         record["heritage"] = heritage.get(location_key(address), [])
+        record.setdefault("city", "Toronto")
         records.append(record)
         addresses_by_permit.setdefault(record["number"], set()).add(address)
     for record in records:
         record["same_permit_addresses"] = sorted(addresses_by_permit[record["number"]] - {record["address"]})
+    # Hamilton's open permit table was last updated in December 2023, so it
+    # contributes nothing to a rolling 12-month window. The adapter and its
+    # mapping are kept for when the city republishes; enable this block then.
+    #
+    # try:
+    #     for row in download_hamilton_permits(now.date() - dt.timedelta(days=HISTORY_DAYS - 1)):
+    #         record = hamilton_record(row)
+    #         if record is not None:
+    #             records.append(record)
+    # except (OSError, RuntimeError, ValueError):
+    #     print("Hamilton permits temporarily unavailable; publishing Toronto records")
+    records.sort(key=lambda item: (item["activity"], item["address"]), reverse=True)
     attach_project_contacts(records)
     snapshot = {
         "as_of": now.isoformat(),
@@ -495,6 +598,7 @@ def refresh(*, skip_if_current: bool = False) -> dict | None:
         "address_source": ADDRESS_SOURCE,
         "permit_lookup": PERMIT_LOOKUP,
         "records": records,
+        "cities": sorted({record["city"] for record in records}),
     }
     target = snapshot_path()
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -514,8 +618,8 @@ def issued_feed(data: dict | None, origin: str) -> str:
     root = ElementTree.Element("rss", {"version": "2.0"})
     channel = ElementTree.SubElement(root, "channel")
     page = origin + "/salvage"
-    ElementTree.SubElement(channel, "title").text = "Toronto demolition permits for salvage"
-    ElementTree.SubElement(channel, "description").text = "Recently issued active City of Toronto demolition permits."
+    ElementTree.SubElement(channel, "title").text = "Demolition permits for salvage"
+    ElementTree.SubElement(channel, "description").text = "Recently issued demolition permits in the cities covered."
     ElementTree.SubElement(channel, "link").text = page
     if data:
         today = dt.date.fromisoformat(data["today"])

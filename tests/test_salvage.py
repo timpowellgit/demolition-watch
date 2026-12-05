@@ -154,6 +154,30 @@ class SalvageTest(unittest.TestCase):
         self.assertEqual(record["contact_types"], ["named"])
         self.assertEqual(record["project_name"], "Viewmount and Romar development")
 
+    def test_hamilton_permits_map_to_salvage_records(self):
+        record = salvage.hamilton_record({
+            "PERMITNUMBER": "C3-21-103216-00",
+            "ORIGINALADDRESS1": "350 KING E",
+            "WORKCLASS": "Partial Demolition",
+            "PERMITCLASS": "Multiple Dwelling",
+            "STATUSCURRENT": "Closed",
+            "APPLIEDDATE": 1611532800000,
+            "ISSUEDDATE": 1611810000000,
+            "COMPLETEDDATE": 1651726800000,
+            "DESCRIPTION": "Demolition of existing partitions and brick walls",
+        })
+        self.assertEqual(record["city"], "Hamilton")
+        self.assertEqual(record["address"], "350 KING E, HAMILTON")
+        self.assertEqual(record["scope"], "Partial or accessory structure")
+        self.assertEqual(record["stage"], "cleared")
+        self.assertTrue(record["masonry_mentioned"])
+        self.assertIsNone(record["latitude"])
+
+    def test_hamilton_record_without_a_date_is_dropped(self):
+        self.assertIsNone(salvage.hamilton_record(
+            {"PERMITNUMBER": "X", "ORIGINALADDRESS1": "1 TEST ST"}
+        ))
+
     def test_public_business_referral_is_tied_to_verified_permit_and_address(self):
         matching = {"address": "255 VIEWMOUNT AVE", "number": "26 159914 DEM"}
         unrelated = {"address": "255 VIEWMOUNT AVE", "number": "26 999999 DEM"}
