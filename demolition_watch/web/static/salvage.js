@@ -9,6 +9,7 @@
   const work = document.getElementById("salvage-work");
   const stage = document.getElementById("salvage-stage");
   const masonry = document.getElementById("salvage-masonry");
+  const contactOnly = document.getElementById("salvage-contact-only");
   const savedOnly = document.getElementById("salvage-saved");
   const empty = document.getElementById("salvage-empty");
   const count = document.getElementById("salvage-count");
@@ -42,6 +43,7 @@
       text: element.textContent.toLowerCase().replace(/\s+/g, " "),
       age: (today - Date.parse(details.activity)) / 86400000,
       stage: details.stage, work: details.work, masonry: details.masonry === "true",
+      projectContact: details.projectContact === "true",
     };
     records.set(id, record);
     function updateSaveButton() {
@@ -85,6 +87,7 @@
         && (!work.value || record.work === work.value)
         && (stage.value === "active" ? record.stage !== "cleared" : record.stage === stage.value)
         && (!masonry.checked || record.masonry)
+        && (!contactOnly.checked || record.projectContact)
         && (!savedOnly.checked || saved.has(record.id))
         && words.every(word => record.text.includes(word));
       record.element.hidden = !matches;

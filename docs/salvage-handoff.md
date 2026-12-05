@@ -1,5 +1,24 @@
 # Brick salvage tracker handoff
 
+## Latest checkpoint
+
+The public-record branch now wires active and cleared permits into the
+tracker, with a default filter for active leads. It shows the City closure
+date, reported floor area, scope, separate material mention types,
+address-matched companion permits, Heritage Register status, matched
+RentSafeTO year/storeys, and a separate list of early planning proposals.
+Three sourced project-office referrals cover eleven active permit/address
+pairs. The contact filter shows verified referrals and the contact guide
+works for any lead. There are no accounts, private notes, visitor logs, or
+road closure integrations.
+
+Remaining, if desired: full observed status history across snapshots, exact
+building footprint/height matching, and systematic finding of public reuse
+plans or named demolition subcontractors. Display the source roles and
+documented evidence; a business identity, proposal, or size never establishes
+salvage availability or permission. Do not let these optional ideas gate
+the working tracker.
+
 ## User decisions
 
 Share an ordinary public URL with the person doing salvage. Keep the tracker
@@ -86,7 +105,46 @@ observed counts, not fixed expectations.
   contractor. Don't export buyer contacts, supplier addresses, raw award
   payloads, or a guessed demolition subcontractor.
 
-## Contractor contact playbook
+## Contractor contact investigation
+
+Two independent research passes examined registry and permit routes. In the
+387 active permit/address sample, 225 permit builder fields were blank, 11
+named numbered companies, 56 named identifiable business entities, and 95
+could not be safely classified as incorporated businesses. Related permits
+yielded one alternate identifiable builder among 40 blank records and zero
+among 11 numbered records. A 60-name licence match yielded no usable contact.
+A public award test found zero exact site matches in 27 demolition-titled
+awards. These checks do not establish universal coverage.
+
+The leads that did resolve were address-specific, corroborated by public
+planning or agency records and the organization's own public contact page:
+
+- **Viewmount and Romar:** City Council CC33.15 connects the numbered
+  applicants to OGDC and the exact eight houses. The developer's public
+  project page gives its office contact. [City evidence](https://www.toronto.ca/legdocs/mmis/2025/cc/bgrd/backgroundfile-258909.pdf#page=1) · [Developer](https://ogdc.ca/communities/viewmount/).
+- **33 Henning:** the published planning report identifies Madison Group
+  as applicant/agent for the development and 27 Henning Avenue Limited as
+  owner. [Planning evidence](https://www.toronto.ca/legdocs/mmis/2023/ny/bgrd/backgroundfile-239512.pdf#page=19) · [Business office](https://madisongroup.ca/contact/).
+- **14 and 16 Nipigon:** the permit descriptions explicitly name the
+  Yonge North Subway Extension. [Metrolinx project contact](https://www.metrolinx.com/en/projects-and-programs/yonge-north-subway-extension/yonge-north-subway-extension-contact-us).
+  Notices about work at 8 and 10 Nipigon don't identify the crew for 14 and 16.
+
+Source-curated referrals live in `demolition_watch/salvage_project_contacts.json`.
+Each requires the permit number and normalized address to match, and records
+the checked date, role, evidence, and generic business channel. A historical
+example of a verifiable demolition/deconstruction firm is
+[CreateTO's 1113 Dundas project](https://createto.ca/projects/1113-1117-dundas-street-west)
+plus the same address in [the contractor's portfolio](https://www.ouroborosdecon.com/).
+This is evidence for that completed job only.
+
+For a future offline investigation, the
+[Toronto Lobbyist Registry open dataset](https://open.toronto.ca/dataset/lobbyist-registry/)
+contains record SM34740 linking an exact Viewmount address range to OGDC.
+Use exact addresses and organization names as research leads and corroborate
+with independent project records. Omit all registrant names and personal
+contacts. Direct Google and registry searches were manual research only.
+
+### Contact playbook
 
 1. For qualifying house demolitions, check the street-facing
    [Toronto Residential Infill Public Notice](https://www.toronto.ca/services-payments/building-construction/building-permit/forms-documents-additional-resources/complain-about-construction-issues/residential-infill-construction/residential-infill-public-notice/).

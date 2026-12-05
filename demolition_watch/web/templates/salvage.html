@@ -52,6 +52,7 @@
     </label>
     <div class="salvage-toggles">
       <label class="salvage-check"><input type="checkbox" id="salvage-masonry"> Brick or masonry mentioned</label>
+      <label class="salvage-check"><input type="checkbox" id="salvage-contact-only"> Project contact available</label>
       <label class="salvage-check"><input type="checkbox" id="salvage-saved"> Saved only</label>
     </div>
   </div>
@@ -83,6 +84,7 @@
         {% for record in snapshot.records %}
         <li id="lead-{{ record.id }}" class="salvage-record" data-id="{{ record.id }}" data-activity="{{ record.activity }}"
             {% if record.masonry_mentioned %}data-masonry="true"{% endif %}
+            {% if record.project_contact and record.stage != 'cleared' %}data-project-contact="true"{% endif %}
             data-stage="{{ record.stage }}" data-work="{{ 'interior' if 'interior' in record.work|lower else 'building' }}"
             {% if record.latitude is not none and record.longitude is not none %}data-lat="{{ record.latitude }}" data-lng="{{ record.longitude }}"{% endif %}>
           <div class="salvage-record-head">
@@ -111,6 +113,13 @@
             {% if record.current_use %}<div><dt>Existing use</dt><dd>{{ record.current_use }}</dd></div>{% endif %}
             {% if record.scope and record.scope != 'Scope unspecified' %}<div><dt>Work described</dt><dd>{{ record.scope }}</dd></div>{% endif %}
             {% if record.demolition_area %}<div><dt>Floor area covered by permit work</dt><dd>{{ record.demolition_area|number }} m²</dd></div>{% endif %}
+            {% if record.rental_building and (record.rental_building.year or record.rental_building.storeys) %}
+            <div><dt>Existing building · <a href="{{ snapshot.building_source }}">RentSafeTO</a></dt><dd>
+              {% if record.rental_building.year %}Built {{ record.rental_building.year }}{% endif %}
+              {% if record.rental_building.year and record.rental_building.storeys %} · {% endif %}
+              {% if record.rental_building.storeys %}{{ record.rental_building.storeys }} storeys{% endif %}
+            </dd></div>
+            {% endif %}
             <div><dt>Builder on permit</dt><dd>{{ record.builder or 'No business name listed' }}</dd></div>
             {% if record.existing_materials %}<div><dt>Materials mentioned in existing or removal work</dt><dd>{{ record.existing_materials|join(', ') }}</dd></div>{% endif %}
             {% if record.other_materials %}<div><dt>Other material mentions</dt><dd>{{ record.other_materials|join(', ') }}</dd></div>{% endif %}
@@ -148,6 +157,19 @@
     </section>
   </div>
   <p class="small">The tracker covers recent City permit records. The cleared filter uses the City's <a href="{{ snapshot.cleared_source or 'https://open.toronto.ca/dataset/building-permits-cleared-permits/' }}">cleared permits</a> and shows its record closure date. The map uses the City’s <a href="{{ snapshot.address_source }}">municipal address points</a>. For dated overhead imagery, try the <a href="https://open.toronto.ca/gallery-item/historical-aerial-imagery-toronto/">Toronto aerial imagery map</a>.</p>
+  {% if snapshot.planning %}
+  <section class="card salvage-contact" aria-labelledby="planning-leads">
+    <h2 id="planning-leads">Early planning leads</h2>
+    <p class="small">Recent <a href="{{ snapshot.planning_source }}">planning applications</a> whose descriptions mention proposed demolition and whose addresses aren’t already in the recent permit list. Check the linked planning file for the exact work and any published conservation or reuse plans.</p>
+    <ul class="record-list">
+      {% for lead in snapshot.planning %}
+      <li><div><a class="record-address" href="{{ lead.url }}">{{ lead.address }}</a>
+        <p class="record-meta">{{ lead.number }} · Filed {{ lead.filed|date }}{% if lead.status %} · {{ lead.status }}{% endif %}</p></div>
+        <span class="badge l2">Planning proposal</span></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
 </div>
 {% else %}
 <p class="notice">The salvage snapshot is unavailable. You can check active records in the <a href="https://open.toronto.ca/dataset/building-permits-active-permits/">City’s building permits data</a>.</p>

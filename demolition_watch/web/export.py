@@ -17,6 +17,7 @@ from demolition_watch import config, salvage
 from demolition_watch.notify import service as notify_service
 from demolition_watch.sources import catalog
 from demolition_watch.web import queries
+from demolition_watch.web.salvage_context import add_public_context
 from demolition_watch.web.templating import BASE_DIR, LEVEL_NAMES, slugify, templates
 
 MAX_FILES = 20_000
@@ -137,7 +138,7 @@ def export_site(output: pathlib.Path, *, max_age_hours: float = 36, limit: int |
         render("search.html", "search.html", query="", results=[])
         render("map.html", "map.html", years=queries.years_with_data(conn))
         render("data.html", "data.html", dashboard=queries.dashboard(conn))
-        salvage_snapshot = salvage.snapshot()
+        salvage_snapshot = add_public_context(conn, salvage.snapshot())
         render("salvage.html", "salvage.html", snapshot=salvage_snapshot)
         write("salvage-feed.xml", salvage.issued_feed(salvage_snapshot, config.SITE_URL))
         if salvage_snapshot:
