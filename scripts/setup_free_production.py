@@ -234,7 +234,7 @@ def main() -> int:
         run(['gh', 'variable', 'set', key, '--repo', github['repository'], '--env', github['environment'], '--body', value])
     print('GitHub environment prepared; only the read-only 1Password service-account bootstrap is stored in GitHub.')
     print('Cloudflare deploy credential present in personal 1Password:', bool(field(token, 'credential')))
-    print('Automatic publication stays disabled until the deploy credential is available and a full run passes.')
+    print('Setup does not change FREE_RELEASE_ENABLED; verify a full hosted run before treating publication as healthy.')
     return 0
 
 

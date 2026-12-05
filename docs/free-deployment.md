@@ -6,10 +6,14 @@ document upload and email subscriptions are Phase 2. Unverified flags remain
 explicitly unverified. The existing review implementation remains available
 locally but is not part of the hosted site.
 
-The initial public snapshot is live at
+The public release is live at
 [demolition-watch.common-record.workers.dev](https://demolition-watch.common-record.workers.dev).
-Automatic refresh is a separate activation step; do not describe it as running
-until a hosted refresh and publication have succeeded.
+Daily publication is enabled at 05:23 UTC. The full hosted refresh, assessment,
+export, deployment and exact-build verification
+[passed on 2026-12-05](https://github.com/timpowellgit/demolition-watch/actions/runs/47490653259)
+in 1 minute 17 seconds, publishing 16,291 property pages. The live status file
+confirmed all six source refreshes and `preview: false`. Future runs remain
+subject to the free quotas and failure checks below.
 
 ## Architecture and budget
 
