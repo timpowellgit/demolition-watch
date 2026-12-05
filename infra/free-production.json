@@ -2,7 +2,7 @@
   "cloudflare": {
     "account_id": "3ab255f27a8d6e9d4ef9fa11818da326",
     "worker_name": "demolition-watch",
-    "site_url": "https://demolition-watch.common-record.workers.dev"
+    "site_url": "https://demolitionwatch.ca"
   },
   "neon": {
     "project_id": "odd-butterfly-37284118",

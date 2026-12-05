@@ -4,6 +4,12 @@
   "account_id": "3ab255f27a8d6e9d4ef9fa11818da326",
   "compatibility_date": "2026-12-05",
   "workers_dev": true,
+  "routes": [
+    {
+      "pattern": "demolitionwatch.ca",
+      "custom_domain": true
+    }
+  ],
   "assets": {
     "directory": "./dist",
     "html_handling": "drop-trailing-slash",
