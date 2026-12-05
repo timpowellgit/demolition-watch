@@ -80,9 +80,10 @@ def _pbkdf2(password: str, salt: bytes, iterations: int) -> bytes:
 
 
 def hash_password(password: str, iterations: int = 260_000) -> str:
+    """Colon-separated so the hash survives .env files and shell interpolation."""
     salt = secrets.token_bytes(16)
     digest = _pbkdf2(password, salt, iterations)
-    return "pbkdf2_sha256${}${}${}".format(
+    return "pbkdf2_sha256:{}:{}:{}".format(
         iterations, _b64encode(salt), _b64encode(digest)
     )
 
@@ -91,7 +92,9 @@ def check_password(password: str) -> bool:
     """Constant-time password check. Returns False when admin access is unset."""
     if config.ADMIN_PASSWORD_HASH:
         try:
-            scheme, iterations, salt, digest = config.ADMIN_PASSWORD_HASH.split("$")
+            stored = config.ADMIN_PASSWORD_HASH
+            separator = ":" if stored.count(":") >= 3 else "$"
+            scheme, iterations, salt, digest = stored.split(separator)
             if scheme != "pbkdf2_sha256":
                 return False
             expected = _b64decode(digest)

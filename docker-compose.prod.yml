@@ -1,0 +1,37 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: demolition_watch
+      POSTGRES_USER: demolition_watch
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      DW_APP_PASSWORD: ${DW_APP_PASSWORD:?set DW_APP_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U demolition_watch -d demolition_watch"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://demolition_watch:${POSTGRES_PASSWORD}@db:5432/demolition_watch
+      APP_DATABASE_URL: postgresql://demolition_watch_app:${DW_APP_PASSWORD}@db:5432/demolition_watch
+      DW_DATA_DIR: /data
+    volumes:
+      - appdata:/data
+    ports:
+      - "${WEB_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  appdata:

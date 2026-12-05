@@ -4,12 +4,15 @@ An independent, open-source project to detect Toronto rental properties facing
 demolition, redevelopment or tenant displacement — and to tell the people who
 live there before it is too late to act.
 
-**Status: Milestone 1 (data ingestion) implemented. Phases 0 and 0.1 research
-complete.**
+**Status: Milestones 1–7 implemented and running locally. Milestone 8
+(deployment) is prepared but not deployed — it needs a host, a domain and mail
+credentials.**
 
-Running today: a PostgreSQL schema and an idempotent ingestion pipeline that
-loads six public City datasets and normalises addresses across them. See
-[Running it](#running-it).
+Running today: ingestion of six public City datasets, change detection, a
+detection engine with a measured recall, a public site, an authenticated review
+workflow that publishes Level 3 only from a reviewed document, subscriptions
+with double opt-in, and printable notices. See [Running it](#running-it) and
+[Deployment](docs/deployment.md).
 
 Start with the two research reports:
 
@@ -26,6 +29,8 @@ Supporting material:
   refresh cadence, licences and access limits.
 - [Security baseline](docs/security-baseline.md) — current controls, what is
   still missing, and the rules for the administrative interface.
+- [Deployment](docs/deployment.md) — what the application needs, first
+  deployment, daily jobs, backup and restore.
 - [Competitive landscape](docs/competitive-landscape.md) — what already exists
   in Toronto and where the real gap is.
 - [Decision record 0001](docs/decisions/0001-data-access-and-mvp-shape.md) —

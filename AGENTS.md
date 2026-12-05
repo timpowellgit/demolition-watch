@@ -10,9 +10,11 @@ Phase 0 and Phase 0.1 are complete. Read
 before proposing implementation work. Do not build automated document scraping:
 see `docs/decisions/0001-data-access-and-mvp-shape.md`.
 
-Milestone 1 (data ingestion) is implemented in `demolition_watch/`. Follow the
-milestones in the implementation brief. Do not write more research or planning
-documents unless a finding changes a decision.
+Milestones 1–7 are implemented in `demolition_watch/`: ingestion, change
+detection, detection engine, public site, review interface, notifications and
+printable notices. Milestone 8 (deployment) is prepared but not deployed.
+Do not write more research or planning documents unless a finding changes a
+decision.
 
 ## Commands
 
