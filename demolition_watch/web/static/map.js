@@ -1,20 +1,35 @@
 /* Minimal MapLibre setup: one GeoJSON layer, one popup, one click target. */
 (function () {
   const container = document.getElementById("map");
-  if (!container || !window.maplibregl) return;
+  if (!container) return;
 
   const config = container.dataset;
+  const message = document.getElementById("map-status");
+  function showError() {
+    if (message) message.textContent = "Map unavailable. You can still search for an address.";
+  }
+  if (!window.maplibregl) {
+    showError();
+    return;
+  }
   let publicData;
-  const map = new maplibregl.Map({
-    container: "map",
-    style: "https://tiles.openfreemap.org/styles/liberty",
-    center: [-79.39, 43.66],
-    zoom: Number(config.zoom) || 11,
-    attributionControl: true,
-  });
+  let map;
+  try {
+    map = new maplibregl.Map({
+      container: "map",
+      style: "https://tiles.openfreemap.org/styles/liberty",
+      center: [-79.39, 43.69],
+      zoom: Number(config.zoom) || 11,
+      scrollZoom: !config.preview,
+      attributionControl: true,
+    });
+  } catch (error) {
+    showError();
+    return;
+  }
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
 
-  const levelColor = ["match", ["get", "level"], 3, "#7f1d1d", 2, "#9a5b00", "#5b6673"];
+  const levelColor = ["match", ["get", "level"], 3, "#85383d", 2, "#a45322", "#52635b"];
 
   function sourceUrl() {
     const params = new URLSearchParams();
@@ -37,13 +52,11 @@
       document.getElementById("filter-year")?.value,
       document.getElementById("filter-status")?.value);
   }
-  function showError() {
-    const message = document.getElementById("map-status");
-    if (message) message.textContent = "Map data could not load. Please use address search.";
-  }
+  map.on("error", () => { if (!map.getSource("properties")) showError(); });
   map.on("load", async function () {
     let initial;
     try { initial = await data(); } catch (error) { showError(); return; }
+    if (message) message.textContent = "";
     map.addSource("properties", { type: "geojson", data: initial });
 
     map.addLayer({
@@ -63,7 +76,7 @@
     map.on("click", "property-circles", function (event) {
       const feature = event.features[0];
       const props = feature.properties;
-      const label = { 1: "Application detected", 2: "Possible rental displacement", 3: "Documented proposal" };
+      const label = { 1: "Application detected", 2: "Possible rental displacement", 3: "Documented record" };
       const content = document.createElement("div");
       const address = document.createElement("strong");
       address.textContent = props.address;

@@ -3,9 +3,12 @@
 {% block description %}Annual rental units approved for demolition and replacement in Toronto, from the City's open register.{% endblock %}
 
 {% block content %}
-<h1>Approved rental demolitions</h1>
-<p class="lede">What Toronto City Council has approved since 2017, from the City's open
-  <a href="https://open.toronto.ca/dataset/demolition-and-replacement-of-rental-housing-units/">rental housing demolition register</a>.</p>
+<header class="page-intro">
+  <p class="eyebrow">Toronto · City Council decisions</p>
+  <h1>Rental demolition approvals</h1>
+  <p class="lede">What Toronto City Council has approved since 2017, from the City's open
+    <a href="https://open.toronto.ca/dataset/demolition-and-replacement-of-rental-housing-units/">rental housing demolition register</a>.</p>
+</header>
 
 <div class="notice">
   <p><strong>These are approvals, not completed demolitions.</strong> Replacement units are
@@ -21,11 +24,29 @@
 </div>
 
 <h2>By approval year</h2>
+{% if dashboard.years %}
+{% set maximum = [dashboard.years|map(attribute='demolished')|max, dashboard.years|map(attribute='replaced')|max, 1]|max %}
+<div class="annual-chart" aria-hidden="true">
+  <div class="chart-key">
+    <span><i></i>Approved for demolition</span>
+    <span><i></i>Approved for replacement</span>
+  </div>
+  {% for row in dashboard.years %}
+  <div class="chart-row">
+    <span>{{ row.year }}</span>
+    <div class="chart-bars">
+      <div><i style="width: {{ 100 * row.demolished / maximum }}%"></i><b>{{ row.demolished|number }}</b></div>
+      <div><i style="width: {{ 100 * row.replaced / maximum }}%"></i><b>{{ row.replaced|number }}</b></div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
 <div class="table-wrap card">
   <table>
     <thead>
-      <tr><th>Year</th><th class="num">Projects</th><th class="num">Demolished</th>
-        <th class="num">of which affordable</th><th class="num">Replaced</th></tr>
+      <tr><th>Year</th><th class="num">Projects</th><th class="num">Approved for demolition</th>
+        <th class="num">of which affordable</th><th class="num">Approved for replacement</th></tr>
     </thead>
     <tbody>
       {% for row in dashboard.years %}

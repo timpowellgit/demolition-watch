@@ -14,12 +14,14 @@
 
 <header class="site">
   <div class="wrap">
-    <a class="brand" href="/">Demolition <span>Watch</span></a>
+    <a class="brand" href="/" {% if request.url.path == '/' %}aria-current="page"{% endif %}>
+      <span class="brand-mark" aria-hidden="true"><i></i></span>Demolition Watch
+    </a>
     <nav class="site" aria-label="Main">
-      <a href="/search" {% if request.url.path == '/search' %}aria-current="page"{% endif %}>Search</a>
+      <a href="/search" {% if request.url.path == '/search' %}aria-current="page"{% endif %}>Address search</a>
       <a href="/map" {% if request.url.path == '/map' %}aria-current="page"{% endif %}>Map</a>
-      <a href="/data" {% if request.url.path == '/data' %}aria-current="page"{% endif %}>Data</a>
-      <a href="/about" {% if request.url.path == '/about' %}aria-current="page"{% endif %}>About</a>
+      <a href="/data" {% if request.url.path == '/data' %}aria-current="page"{% endif %}>Approvals</a>
+      <a href="/about" {% if request.url.path == '/about' %}aria-current="page"{% endif %}>Methodology</a>
     </nav>
   </div>
 </header>
@@ -27,11 +29,9 @@
 <main id="main">
   <div class="wrap">
     {% if static_release %}
-    <div class="notice" id="release-status" data-as-of="{{ data_as_of }}" role="status">
-      <p><strong>Automatic application flags; manual review is planned for Phase 2.</strong>
-        Possible displacement is unverified and may include projects that retain existing homes.
-        Data refreshed <time datetime="{{ data_as_of }}">{{ data_as_of[:16]|replace('T', ' ') }} UTC</time>.
-        <span id="freshness-warning"></span></p>
+    <div class="release-status" id="release-status" data-as-of="{{ data_as_of }}">
+      <span>City data refreshed <time datetime="{{ data_as_of }}">{{ data_as_of|date }}</time></span>
+      <span id="freshness-warning" role="status"></span>
     </div>
     {% endif %}
     {% block content %}{% endblock %}

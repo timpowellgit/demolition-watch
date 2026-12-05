@@ -47,7 +47,7 @@ class SiteShellTest(unittest.TestCase):
     def test_home_page_renders_with_the_three_levels(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
-        self.assertIn("Toronto rental buildings", response.text)
+        self.assertIn("What’s planned for your address?", response.text)
         self.assertIn("Application detected", response.text)
         self.assertIn("not an eviction notice", response.text)
 
