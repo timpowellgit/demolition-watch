@@ -19,7 +19,7 @@
       <a href="/search" {% if request.url.path == '/search' %}aria-current="page"{% endif %}>Search</a>
       <a href="/map" {% if request.url.path == '/map' %}aria-current="page"{% endif %}>Map</a>
       <a href="/data" {% if request.url.path == '/data' %}aria-current="page"{% endif %}>Data</a>
-      <a href="/#how-to-read">Evidence levels</a>
+      <a href="/about" {% if request.url.path == '/about' %}aria-current="page"{% endif %}>About</a>
     </nav>
   </div>
 </header>
@@ -40,7 +40,9 @@
       <a href="https://open.toronto.ca/open-data-licence/" rel="license">Open Government Licence – Toronto</a>.
       Application data from the City's Application Information Centre and open data portal.
       Maps use OpenStreetMap data and OpenFreeMap tiles.</p>
-    <p class="small">Version {{ version }} · <a href="/healthz">status</a></p>
+    <p class="small">Version {{ version }} · <a href="/about#privacy">Privacy</a> ·
+      <a href="/about#corrections">Corrections</a> · <a href="/feed.xml">RSS</a> ·
+      <a href="/healthz">status</a></p>
   </div>
 </footer>
 {% block body_extra %}{% endblock %}

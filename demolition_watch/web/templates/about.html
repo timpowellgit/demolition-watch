@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}About, methodology and limitations — Demolition Watch{% endblock %}
+{% block description %}How Demolition Watch detects development applications at Toronto rental addresses, what it can and cannot know, how your data is handled, and how to report an error.{% endblock %}
+{% block canonical %}<link rel="canonical" href="{{ site_url }}/about">{% endblock %}
+
+{% block content %}
+<h1>About this project</h1>
+<p class="lede">Demolition Watch tracks development applications at Toronto addresses that appear
+  to contain rental housing, and publishes what is publicly knowable about them. It is independent
+  of the City of Toronto.</p>
+
+<h2 id="method">How detection works</h2>
+<p>Every day the project downloads six public datasets: the City's live application feed, the
+  historical development applications file, the apartment building registry, building permits, the
+  subsidized housing list, and the City's register of approved rental demolitions. Addresses are
+  normalised and matched across them.</p>
+<p>Each application is then assessed against the same signals, using rules published in the
+  <a href="https://github.com/timpowellgit/demolition-watch/blob/main/docs/phase-0.1-detection.md">Phase
+  0.1 study</a>:</p>
+<ul>
+  <li>whether the address is a registered rental building or in the subsidized housing list;</li>
+  <li>whether a multi-unit residential building permit exists at the address;</li>
+  <li>whether the application description refers to rental housing, demolition, replacement or
+    redevelopment;</li>
+  <li>whether it is a rezoning, site plan, condominium or subdivision application proposing homes.</li>
+</ul>
+<p>The result is one of three evidence levels. Level 1 means an application exists. Level 2 means an
+  application proposes redevelopment at an address that appears to contain rental housing — this is
+  <strong>unverified</strong>. Level 3 means a City document has been read by a person and confirms
+  the proposal and the unit counts.</p>
+
+<h2 id="accuracy">How accurate is it?</h2>
+<p>Measured against the City's own list of 174 approved rental demolitions since 2017, the rules
+  find 154 of them (88%) at Level 2. Recomputed using only the evidence that existed on each
+  approval date — permits and registrations that already existed then — recall is 82.8%. The lower
+  number is the honest early-warning figure.</p>
+<p>Precision is not measured. The City publishes approved projects only, so a flagged application
+  that is refused, withdrawn, below six units, or still in progress cannot be distinguished from a
+  false positive by this method. Treat Level 2 as a reason to look, not a conclusion.</p>
+
+<h2 id="limitations">Limitations you should know</h2>
+<ul>
+  <li><strong>Approved is not demolished.</strong> The register records Council approvals and
+    replacement commitments, not completed work or rents actually charged.</li>
+  <li><strong>Six-unit threshold.</strong> The City's demolition register covers projects of six or
+    more rental units. Smaller conversions are invisible to it.</li>
+  <li><strong>Addresses are imperfect.</strong> The City's feeds split a single site into separate
+    records — a range like 164–168 may appear as three addresses. Related records can therefore sit
+    on adjacent pages.</li>
+  <li><strong>Unit counts need a document.</strong> For new applications, counts are blank until a
+    person has read a City report. A blank is not zero.</li>
+  <li><strong>Tenure is inferred.</strong> A building permit or a rental registration is evidence
+    that a building is residential; it is not proof that a particular unit is rented today.</li>
+  <li><strong>Nothing here is legal advice</strong>, and nothing here is a notice from a landlord or
+    the City.</li>
+</ul>
+
+<h2 id="privacy">Privacy</h2>
+<ul>
+  <li>No accounts, no analytics, no advertising, no tracking scripts.</li>
+  <li>No cookie is set for ordinary visitors. The operator interface sets one session cookie.</li>
+  <li>Email alerts are not enabled in this release, so no email address is collected.</li>
+  <li>Server logs record IP address, path and time for operations and abuse prevention. They are
+    kept for a short period and are not shared.</li>
+  <li>The map loads tiles from OpenFreeMap, which receives your IP address as any map provider
+    would. Everything else is served from this site.</li>
+  <li>Uploaded evidence documents are private to the operator until a review is published.</li>
+</ul>
+
+<h2 id="corrections">Corrections</h2>
+<p>If an address is wrong, a level overstates what is known, or a record is missing, write to
+  <a href="mailto:{{ contact }}">{{ contact }}</a> with the address and a link. Corrections are
+  recorded as new reviews; earlier decisions are kept rather than edited, so the history stays
+  auditable.</p>
+
+<h2 id="licence">Licence and attribution</h2>
+<p>Application, permit, registry and demolition data are published by the City of Toronto under the
+  <a href="https://open.toronto.ca/open-data-licence/" rel="license">Open Government Licence –
+  Toronto</a>. Map data © OpenStreetMap contributors.</p>
+<p>The source code is at
+  <a href="https://github.com/timpowellgit/demolition-watch" rel="external">github.com/timpowellgit/demolition-watch</a>.
+  The code licence is stated in that repository.</p>
+{% endblock %}

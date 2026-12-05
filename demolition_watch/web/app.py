@@ -96,6 +96,10 @@ def create_app() -> FastAPI:
             candidates=queries.recent_candidates(conn, limit=8),
         )
 
+    @app.get("/about", response_class=HTMLResponse)
+    def about(request: Request):
+        return render(request, "about.html", contact=config.CONTACT or "the project address")
+
     @app.get("/search", response_class=HTMLResponse)
     def search(
         request: Request,

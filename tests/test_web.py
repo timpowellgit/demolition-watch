@@ -51,6 +51,13 @@ class SiteShellTest(unittest.TestCase):
         self.assertIn("Application detected", response.text)
         self.assertIn("not an eviction notice", response.text)
 
+    def test_about_page_states_method_and_limits(self):
+        response = self.client.get("/about")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("82.8%", response.text)
+        self.assertIn("Limitations", response.text)
+        self.assertIn("Privacy", response.text)
+
     def test_unknown_property_is_404(self):
         response = self.client.get("/property/99999999/nope")
         self.assertEqual(response.status_code, 404)
