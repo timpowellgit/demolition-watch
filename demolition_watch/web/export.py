@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 
 import psycopg
 
-from demolition_watch import config
+from demolition_watch import config, salvage
 from demolition_watch.notify import service as notify_service
 from demolition_watch.sources import catalog
 from demolition_watch.web import queries
@@ -137,9 +137,15 @@ def export_site(output: pathlib.Path, *, max_age_hours: float = 36, limit: int |
         render("search.html", "search.html", query="", results=[])
         render("map.html", "map.html", years=queries.years_with_data(conn))
         render("data.html", "data.html", dashboard=queries.dashboard(conn))
+        salvage_snapshot = salvage.snapshot()
+        render("salvage.html", "salvage.html", snapshot=salvage_snapshot)
+        write("salvage-feed.xml", salvage.issued_feed(salvage_snapshot, config.SITE_URL))
+        if salvage_snapshot:
+            status["salvage_as_of"] = salvage_snapshot["as_of"]
+            status["salvage_source_version"] = salvage_snapshot["source_version"]
         render("about.html", "about.html", contact=config.CONTACT or "the repository issue tracker")
         render("404.html", "404.html")
-        sitemap = []
+        sitemap = [f"<url><loc>{html.escape(config.SITE_URL)}/salvage</loc></url>"]
         for start in range(0, len(rows), 500):
             batch = rows[start:start + 500]
             details = queries.property_details(conn, [row['id'] for row in batch])

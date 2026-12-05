@@ -85,7 +85,18 @@
       const link = document.createElement("a");
       link.href = props.url;
       link.textContent = "Open property";
-      content.append(address, evidence, link);
+      const [longitude, latitude] = feature.geometry.coordinates;
+      const streetView = document.createElement("a");
+      const panorama = new URL("https://www.google.com/maps/@");
+      panorama.search = new URLSearchParams({ api: "1", map_action: "pano", viewpoint: `${latitude},${longitude}` });
+      streetView.href = panorama.href;
+      streetView.target = "_blank";
+      streetView.rel = "noopener noreferrer";
+      streetView.textContent = "Street View";
+      const actions = document.createElement("div");
+      actions.className = "map-popup-actions";
+      actions.append(link, streetView);
+      content.append(address, evidence, actions);
       popup.setLngLat(feature.geometry.coordinates).setDOMContent(content).addTo(map);
     });
     map.on("mouseenter", "property-circles", function () {

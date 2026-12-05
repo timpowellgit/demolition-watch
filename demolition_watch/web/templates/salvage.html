@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Brick salvage leads — Demolition Watch{% endblock %}
+{% block description %}Find recent Toronto demolition permits for brick salvage research. Filter by date, work and permit stage, and open Street View or the City permit lookup.{% endblock %}
+{% block canonical %}<link rel="canonical" href="{{ site_url }}/salvage">{% endblock %}
+{% block body_class %}salvage-page{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', path='vendor/maplibre-gl.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', path='salvage.css') }}">
+<link rel="alternate" type="application/rss+xml" title="Recently issued demolition permits" href="/salvage-feed.xml">
+{% endblock %}
+{% block content %}
+<header class="page-intro salvage-intro">
+  <p class="eyebrow">Toronto · Active demolition permits</p>
+  <h1>Brick salvage leads</h1>
+  <p class="lede">Find recently filed or issued demolition permits across Toronto. Scout the building in Street View and verify the permit before reaching out.</p>
+</header>
+
+{% if snapshot %}
+<div id="salvage-tracker" data-today="{{ snapshot.today }}" data-as-of="{{ snapshot.as_of }}">
+  <p class="salvage-source small">Permit data fetched <time datetime="{{ snapshot.as_of }}">{{ snapshot.as_of|date }}</time>.
+    We check for updates every four hours. <a href="{{ snapshot.permit_source }}">Toronto Open Data</a> ·
+    <a href="/salvage-feed.xml">Follow newly issued permits (RSS)</a><span id="salvage-stale" role="status"></span>
+  </p>
+  <div class="salvage-filters" id="salvage-filters" hidden>
+    <label>Search leads
+      <input type="search" id="salvage-query" placeholder="Address, ward or permit number">
+    </label>
+    <label>Filed or issued
+      <select id="salvage-days">
+        <option value="7">Last 7 days</option>
+        <option value="14" selected>Last 14 days</option>
+        <option value="30">Last 30 days</option>
+        <option value="90">Last 90 days</option>
+      </select>
+    </label>
+    <label>Work
+      <select id="salvage-work">
+        <option value="">All demolition work</option>
+        <option value="building">Building demolition</option>
+        <option value="interior">Interior demolition</option>
+      </select>
+    </label>
+    <label>Permit stage
+      <select id="salvage-stage">
+        <option value="">Any active status</option>
+        <option value="issued">Permit issued</option>
+        <option value="inspection">In inspection</option>
+        <option value="other">Other active status</option>
+      </select>
+    </label>
+    <div class="salvage-toggles">
+      <label class="salvage-check"><input type="checkbox" id="salvage-masonry"> Brick or masonry mentioned</label>
+      <label class="salvage-check"><input type="checkbox" id="salvage-saved"> Saved only</label>
+    </div>
+  </div>
+
+  <noscript><p class="small">All recent records are listed below. JavaScript enables filters, saved leads and the interactive map.</p></noscript>
+  <p class="results-status" id="salvage-count" role="status">{{ snapshot.records|length|number }} recent permit records</p>
+  <div class="salvage-layout">
+    <section class="salvage-map map-frame" aria-label="Salvage lead map">
+      <div id="salvage-map" role="region" aria-label="Map of demolition permit addresses" tabindex="-1">
+        <p class="map-message" id="salvage-map-message" role="status"></p>
+      </div>
+      <div class="map-caption">
+        <div class="map-legend" aria-label="Permit map legend">
+          <span><i class="key-dot salvage-issued"></i>Issued</span>
+          <span><i class="key-dot l3"></i>Inspection</span>
+          <span><i class="key-dot l2"></i>Other active status</span>
+        </div>
+      </div>
+      <div class="salvage-checklist">
+        <h2>Before a pickup</h2>
+        <p>Use Street View to screen for brick. Check the image date, then ask the site contact about the removal date, material type and quantity, condition, loading access, and permission to collect.</p>
+        <p>Confirm the demolition contractor directly. An issued permit gives no start date or access to the site.</p>
+      </div>
+    </section>
+    <section class="salvage-results" aria-label="Recent demolition permit records">
+      <p id="salvage-empty" class="notice" {% if snapshot.records %}hidden{% endif %}>No permits match. Try a wider date range or clear a filter.</p>
+      <ul class="record-list" id="salvage-list">
+        {% for record in snapshot.records %}
+        <li id="lead-{{ record.id }}" class="salvage-record" data-id="{{ record.id }}" data-activity="{{ record.activity }}"
+            {% if record.masonry_mentioned %}data-masonry="true"{% endif %}
+            data-stage="{{ record.stage }}" data-work="{{ 'interior' if 'interior' in record.work|lower else 'building' }}"
+            {% if record.latitude is not none and record.longitude is not none %}data-lat="{{ record.latitude }}" data-lng="{{ record.longitude }}"{% endif %}>
+          <div class="salvage-record-head">
+            <div>
+              <p class="eyebrow">{{ record.ward or 'Toronto' }}</p>
+              <h2 class="lead-address" tabindex="-1">{{ record.address }}</h2>
+              <p class="record-meta">{{ record.number }}{% if record.revision and record.revision != '00' %} · Rev {{ record.revision }}{% endif %} · {{ record.work }}{% if record.structure %} · {{ record.structure }}{% endif %}</p>
+            </div>
+            <span class="badge salvage-stage-{{ record.stage }}">{{ record.status }}</span>
+          </div>
+          <p class="salvage-dates">
+            <span>Filed <strong>{{ record.filed|date or 'unlisted' }}</strong></span>
+            <span>Issued <strong>{{ record.issued|date or 'unlisted' }}</strong></span>
+          </p>
+          <dl class="salvage-fields">
+            <div><dt>Purpose / proposed use</dt><dd>{% if record.purpose and record.proposed_use %}{{ record.purpose }} · {{ record.proposed_use }}{% else %}{{ record.purpose or record.proposed_use or 'Unlisted' }}{% endif %}</dd></div>
+            {% if record.current_use %}<div><dt>Existing use</dt><dd>{{ record.current_use }}</dd></div>{% endif %}
+            <div><dt>Builder on permit</dt><dd>{{ record.builder or 'No business name listed' }}</dd></div>
+            {% if record.masonry_mentioned %}<div><dt>Material clue</dt><dd>Brick or masonry mentioned in the permit description</dd></div>{% endif %}
+          </dl>
+          <div class="salvage-actions">
+            {% if record.street_view %}
+            <a class="street-view" href="{{ record.street_view }}" target="_blank" rel="noopener noreferrer">Street View ↗</a>
+            <button type="button" data-locate hidden>Show on map</button>
+            {% else %}
+            <a href="{{ record.maps }}" target="_blank" rel="noopener noreferrer">Find on Google Maps ↗</a>
+            {% endif %}
+            <a href="{{ snapshot.permit_lookup }}" target="_blank" rel="noopener noreferrer">City permit lookup ↗</a>
+            <button type="button" data-save aria-pressed="false" hidden>Save</button>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+  </div>
+  <p class="small">Coverage is limited to active City permit records filed or issued in the last 90 days. Builder names come from the permit and may refer to the builder for the larger project. The map uses the City’s <a href="{{ snapshot.address_source }}">municipal address points</a>. Where an address point couldn’t be matched, use the address search link.</p>
+</div>
+{% else %}
+<p class="notice">The salvage snapshot is unavailable. You can check active records in the <a href="https://open.toronto.ca/dataset/building-permits-active-permits/">City’s building permits data</a>.</p>
+{% endif %}
+{% endblock %}
+{% block body_extra %}
+{% if snapshot %}
+<script src="{{ url_for('static', path='vendor/maplibre-gl.js') }}"></script>
+<script src="{{ url_for('static', path='salvage.js') }}"></script>
+{% endif %}
+{% endblock %}
