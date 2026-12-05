@@ -10,6 +10,7 @@
   const stage = document.getElementById("salvage-stage");
   const masonry = document.getElementById("salvage-masonry");
   const city = document.getElementById("salvage-city");
+  const heritage = document.getElementById("salvage-heritage");
   const contactFilter = document.getElementById("salvage-contact");
   const savedOnly = document.getElementById("salvage-saved");
   const empty = document.getElementById("salvage-empty");
@@ -46,7 +47,9 @@
       id, element, heading, streetView, locate, coordinates,
       text: element.textContent.toLowerCase().replace(/\s+/g, " "),
       age: (today - Date.parse(details.activity)) / 86400000,
-      stage: details.stage, work: details.work, city: details.city || "", masonry: details.masonry === "true",
+      stage: details.stage, work: details.work, city: details.city || "",
+      heritage: (details.heritage || "").split("|").filter(Boolean),
+      masonry: details.masonry === "true",
       hasContact: details.hasContact === "true",
       roles: (details.contactRoles || "").split("|").filter(Boolean),
       types: (details.contactTypes || "").split("|").filter(Boolean),
@@ -102,6 +105,17 @@
     return true;
   }
 
+  function heritageMatches(record, mode) {
+    if (mode === "any") return true;
+    const statuses = record.heritage.map(value => value.toLowerCase());
+    if (mode === "none") return statuses.length === 0;
+    if (mode === "register") return statuses.length > 0;
+    if (mode === "part_iv") return statuses.some(value => value.startsWith("part iv"));
+    if (mode === "part_v") return statuses.some(value => value.startsWith("part v") && !value.startsWith("part vi"));
+    if (mode === "listed") return statuses.includes("listed");
+    return true;
+  }
+
   function applyFilters() {
     const words = query.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
     visible = [];
@@ -111,6 +125,7 @@
         && (stage.value === "active" ? record.stage !== "cleared" : record.stage === stage.value)
         && (!masonry.checked || record.masonry)
         && (!city?.value || record.city === city.value)
+        && heritageMatches(record, heritage?.value || "any")
         && contactMatches(record, contactFilter.value)
         && (!savedOnly.checked || saved.has(record.id))
         && words.every(word => record.text.includes(word));

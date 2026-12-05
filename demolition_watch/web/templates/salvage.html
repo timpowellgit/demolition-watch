@@ -44,6 +44,16 @@
       </select>
     </label>
     {% endif %}
+    <label>Heritage
+      <select id="salvage-heritage">
+        <option value="any" selected>Any heritage status</option>
+        <option value="register">On the Heritage Register</option>
+        <option value="part_iv">Part IV — individually designated</option>
+        <option value="part_v">Part V — heritage district</option>
+        <option value="listed">Listed only</option>
+        <option value="none">Not on the register</option>
+      </select>
+    </label>
     <label>Work
       <select id="salvage-work">
         <option value="">All demolition work</option>
@@ -105,6 +115,7 @@
         <li id="lead-{{ record.id }}" class="salvage-record" data-id="{{ record.id }}" data-activity="{{ record.activity }}"
             {% if record.masonry_mentioned %}data-masonry="true"{% endif %}
             data-city="{{ record.city }}"
+            {% if record.heritage %}data-heritage="{{ record.heritage|join('|') }}"{% endif %}
             {% if record.project_contacts and record.stage != 'cleared' %}data-has-contact="true" data-contact-roles="{{ record.contact_roles|join('|') }}" data-contact-types="{{ record.contact_types|join('|') }}"{% endif %}
             {% if record.builder and record.stage != 'cleared' %}data-permit-builder="true"{% endif %}
             data-stage="{{ record.stage }}" data-work="{{ 'interior' if 'interior' in record.work|lower else 'building' }}"
