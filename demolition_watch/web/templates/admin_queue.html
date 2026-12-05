@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Review queue — Demolition Watch{% endblock %}
+
+{% block content %}
+<div style="display:flex;align-items:baseline;gap:16px;flex-wrap:wrap">
+  <h1 style="margin-bottom:0">Review queue</h1>
+  <form method="post" action="/admin/logout" style="margin-left:auto">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="button secondary" type="submit">Sign out</button>
+  </form>
+</div>
+<p class="small">Signed in as {{ operator }}. {{ total }} current Level 2 assessments,
+  {{ candidates|length }} not yet reviewed. Newest applications first.</p>
+
+{% if candidates %}
+<ul class="list card">
+  {% for item in candidates %}
+  <li>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <a class="address" href="/admin/candidate/{{ item.id }}">{{ item.display_address or 'Address unavailable' }}</a>
+      {% if item.application_code %}<span class="badge neutral">{{ item.application_code }}</span>{% endif %}
+      <span class="badge l2">Level 2</span>
+    </div>
+    <div class="small">{{ item.application_number }} · filed {{ item.submitted_at|date or 'date unknown' }}
+      {% if item.status %} · {{ item.status }}{% endif %}</div>
+    <p class="small">{{ item.reason }}</p>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="card"><p>Nothing waiting. Re-run ingestion and assessment to refresh the queue.</p></div>
+{% endif %}
+{% endblock %}

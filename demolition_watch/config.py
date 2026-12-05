@@ -41,6 +41,16 @@ MAIL_FROM = os.environ.get("DW_MAIL_FROM", "Demolition Watch <alerts@localhost>"
 # default keeps development working; production must set a real secret.
 SECRET_KEY = os.environ.get("DW_SECRET_KEY", "dev-only-insecure-secret")
 
+# Administrative access. Set ADMIN_PASSWORD_HASH in production; ADMIN_PASSWORD
+# is a local-development convenience and is hashed in memory at startup.
+ADMIN_EMAIL = os.environ.get("DW_ADMIN_EMAIL", "operator@localhost")
+ADMIN_PASSWORD = os.environ.get("DW_ADMIN_PASSWORD", "")
+ADMIN_PASSWORD_HASH = os.environ.get("DW_ADMIN_PASSWORD_HASH", "")
+
+# Uploaded documents are private working files, never committed.
+DOCUMENT_DIR = DATA_DIR / "documents"
+MAX_UPLOAD_BYTES = 25 * 1024 * 1024
+
 # Used in the User-Agent of every automated request. The City asks crawlers
 # to identify themselves; see AGENTS.md.
 CONTACT = os.environ.get("DW_CONTACT", "")

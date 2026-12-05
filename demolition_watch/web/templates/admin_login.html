@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Operator sign in — Demolition Watch{% endblock %}
+
+{% block content %}
+<h1>Operator sign in</h1>
+{% if error == 'unconfigured' %}
+<div class="notice"><p><strong>Admin access is not configured.</strong> Set
+  <code>DW_ADMIN_PASSWORD_HASH</code> (preferred) or <code>DW_ADMIN_PASSWORD</code>
+  and restart. Until then this interface is disabled.</p></div>
+{% elif error == 'invalid' %}
+<div class="notice"><p>That email and password combination did not match.</p></div>
+{% elif error == 'rate' %}
+<div class="notice"><p>Too many failed attempts. Wait fifteen minutes.</p></div>
+{% endif %}
+
+<form method="post" action="/admin/login" class="form-row" style="max-width:380px">
+  <label for="email">Email</label>
+  <input id="email" type="email" name="email" required autocomplete="username">
+  <label for="password">Password</label>
+  <input id="password" type="password" name="password" required autocomplete="current-password">
+  <button class="button" type="submit">Sign in</button>
+</form>
+<p class="small" style="margin-top:16px">Sessions last twelve hours. Every decision is recorded
+  against this account. Nothing here is public.</p>
+{% endblock %}

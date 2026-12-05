@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-import datetime
-import json
-import pathlib
-import re
+from __future__ import annotations
 
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -17,89 +14,23 @@ from fastapi.responses import (
     Response,
 )
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 
 from demolition_watch import __version__, config
-from demolition_watch.web import queries
+from demolition_watch.web import queries, session
+from demolition_watch.web.admin import router as admin_router
 from demolition_watch.web.subscribe import router as subscribe_router
-
-BASE_DIR = pathlib.Path(__file__).resolve().parent
-LEVEL_NAMES = {
-    1: "Application detected",
-    2: "Possible rental displacement",
-    3: "Documented demolition proposal",
-}
-LEVEL_SHORT = {
-    1: "Application",
-    2: "Possible displacement",
-    3: "Documented proposal",
-}
-MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-
-
-def slugify(value: str) -> str:
-    text = re.sub(r"[^a-z0-9]+", "-", (value or "").lower()).strip("-")
-    return text or "property"
-
-
-def format_date(value) -> str:
-    if not value:
-        return ""
-    if isinstance(value, str):
-        try:
-            value = datetime.date.fromisoformat(value[:10])
-        except ValueError:
-            return value
-    return f"{value.day} {MONTHS[value.month - 1]} {value.year}"
-
-
-def format_datetime(value) -> str:
-    if not value:
-        return ""
-    return f"{format_date(value)} at {value:%H:%M} UTC"
-
-
-def format_number(value) -> str:
-    if value is None:
-        return "—"
-    return f"{int(value):,}"
-
-
-def signals_list(signals: dict | None) -> list[str]:
-    if not signals:
-        return []
-    labels = []
-    if signals.get("rentsafe"):
-        labels.append("Registered rental building (RentSafeTO)")
-    if signals.get("subsidized"):
-        labels.append("Subsidized housing listing")
-    if signals.get("multi_unit_permit"):
-        labels.append("Multi-unit building permit on record")
-    if signals.get("rental_language"):
-        labels.append("Description refers to rental housing")
-    if signals.get("redevelopment_language"):
-        labels.append("Description refers to demolition or redevelopment")
-    if signals.get("residential_rezoning"):
-        labels.append("Residential rezoning")
-    elif signals.get("residential_proposal"):
-        labels.append("Proposes a residential building")
-    return labels
+from demolition_watch.web.templating import (
+    BASE_DIR,
+    LEVEL_NAMES,
+    LEVEL_SHORT,
+    slugify,
+    templates,
+)
 
 
 def create_app() -> FastAPI:
     app = FastAPI(title="Demolition Watch", docs_url=None, redoc_url=None)
     app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
-
-    templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
-    templates.env.filters["date"] = format_date
-    templates.env.filters["datetime"] = format_datetime
-    templates.env.filters["number"] = format_number
-    templates.env.filters["slug"] = slugify
-    templates.env.globals["level_name"] = lambda level: LEVEL_NAMES.get(level, "")
-    templates.env.globals["level_short"] = lambda level: LEVEL_SHORT.get(level, "")
-    templates.env.globals["signals_list"] = signals_list
-    templates.env.globals["version"] = __version__
-    templates.env.globals["site_url"] = config.SITE_URL
 
     def get_conn():
         conn = queries.connect()
@@ -114,6 +45,18 @@ def create_app() -> FastAPI:
         )
 
     app.include_router(subscribe_router)
+    app.include_router(admin_router)
+
+    @app.middleware("http")
+    async def admin_guard(request: Request, call_next):
+        path = request.url.path
+        if path.startswith("/admin") and path != "/admin/login":
+            if session.verify(request.cookies.get(session.COOKIE_NAME)) is None:
+                return RedirectResponse("/admin/login", status_code=303)
+        response = await call_next(request)
+        if path.startswith("/admin"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
 
     @app.get("/", response_class=HTMLResponse)
     def home(request: Request, conn: psycopg.Connection = Depends(get_conn)):

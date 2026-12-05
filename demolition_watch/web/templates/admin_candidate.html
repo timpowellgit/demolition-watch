@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}Review {{ candidate.display_address }} — Demolition Watch{% endblock %}
+
+{% block content %}
+<p class="small"><a href="/admin">← Review queue</a></p>
+
+<h1>{{ candidate.display_address or 'Address unavailable' }}</h1>
+<p class="small">
+  {{ candidate.application_number }}
+  {% if candidate.application_code %} · {{ candidate.application_code }}{% endif %}
+  · filed {{ candidate.submitted_at|date or 'date unknown' }}
+  {% if candidate.status %} · {{ candidate.status }}{% endif %}
+  {% if candidate.ward_name %} · {{ candidate.ward_name }}{% endif %}
+  · <a href="/property/{{ candidate.property_id }}/{{ candidate.display_address|slug }}">public page</a>
+</p>
+
+<div class="grid-2">
+  <div>
+    <div class="card">
+      <h2 style="margin-top:0">Why it is in the queue</h2>
+      <p>{{ candidate.reason }}</p>
+      {% set labels = signals_list(candidate.signals) %}
+      {% if labels %}
+      <ul class="small">
+        {% for label in labels %}<li>{{ label }}</li>{% endfor %}
+      </ul>
+      {% endif %}
+      {% if candidate.description %}
+      <p class="small"><strong>Application description:</strong> {{ candidate.description }}</p>
+      {% endif %}
+      <p class="small">
+        <a href="{{ candidate.aic_url or 'https://www.toronto.ca/city-government/planning-development/application-information-centre/' }}"
+           rel="external nofollow" target="_blank">Open the City's application page</a>
+        — download the Housing Issues Report or staff report there, then upload it below.
+      </p>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0">Documented rental information</h2>
+      {% if candidate.buildings %}
+        {% for building in candidate.buildings %}
+        <p class="small">
+          <strong>{{ 'RentSafeTO' if building.source == 'rentsafe' else 'Subsidized housing' }}</strong>
+          {% if building.units %} · {{ building.units }} units{% endif %}
+          {% if building.storeys %} · {{ building.storeys }} storeys{% endif %}
+          {% if building.year_built %} · built {{ building.year_built }}{% endif %}
+        </p>
+        {% endfor %}
+      {% else %}
+        <p class="small">No rental registration matches this address. The proposal may still be a
+          rental demolition; the document is the evidence that matters.</p>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0">Source documents</h2>
+      {% if candidate.documents %}
+        {% for doc in candidate.documents %}
+        <div style="border-top:1px solid var(--line);padding-top:12px;margin-top:12px">
+          <strong>{{ doc.title }}</strong>
+          <div class="small">{{ doc.retrieved_at|date }} · uploaded by {{ doc.reviewer }} ·
+            <span class="mono">{{ doc.sha256[:12] }}</span></div>
+          <div class="small"><a href="{{ doc.document_url }}" rel="external nofollow">{{ doc.document_url }}</a></div>
+          {% if doc.extraction and doc.extraction.passages %}
+          <blockquote class="small" style="margin:10px 0;border-left:3px solid var(--line);padding-left:12px">
+            {% for passage in doc.extraction.passages %}<p>“{{ passage }}”</p>{% endfor %}
+          </blockquote>
+          {% endif %}
+        </div>
+        {% endfor %}
+      {% else %}
+        <p class="small">No document uploaded yet.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <aside>
+    <div class="card">
+      <h3>Upload a document</h3>
+      <p class="small">PDF only, 25 MB limit. Stored privately with its checksum. The text is
+        extracted automatically; you confirm the numbers before anything is published.</p>
+      {% if uploaded %}<p class="small" style="color:var(--teal)">Document stored.</p>{% endif %}
+      <form method="post" action="/admin/candidate/{{ candidate.id }}/document"
+            enctype="multipart/form-data" class="form-row">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label for="file">PDF file</label>
+        <input id="file" type="file" name="file" accept="application/pdf" required>
+        <label for="title">Document title</label>
+        <input id="title" type="text" name="title" required
+               placeholder="e.g. 164-168 Isabella Street — Rental Housing Demolition Application">
+        <label for="document_url">Source URL (public page you downloaded it from)</label>
+        <input id="document_url" type="url" name="document_url" required placeholder="https://">
+        <label for="retrieved_at">Retrieved on</label>
+        <input id="retrieved_at" type="date" name="retrieved_at">
+        <button class="button" type="submit">Upload and extract</button>
+      </form>
+    </div>
+
+    {% if candidate.documents %}
+    <div class="card">
+      <h3>Publish a verified proposal</h3>
+      <p class="small">This is the only path to Level 3. Confirmed values are stored with your
+        name, the document, and the time. They cannot be edited afterwards; publish a correction
+        as a new review.</p>
+      <form method="post" action="/admin/candidate/{{ candidate.id }}/publish" class="form-row">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label for="document_id">Source document</label>
+        <select id="document_id" name="document_id" required>
+          {% for doc in candidate.documents %}
+          <option value="{{ doc.id }}" {% if candidate.documents and loop.first %}selected{% endif %}>{{ doc.title }}</option>
+          {% endfor %}
+        </select>
+        <label for="units_existing">Existing rental units</label>
+        <input id="units_existing" type="number" min="0" name="units_existing"
+               value="{{ candidate.documents[0].units_existing if candidate.documents[0].units_existing is not none else '' }}">
+        <label for="units_demolished">Units to be demolished (required)</label>
+        <input id="units_demolished" type="number" min="0" name="units_demolished" required
+               value="{{ candidate.documents[0].units_demolished if candidate.documents[0].units_demolished is not none else '' }}">
+        <label for="units_replaced">Replacement units</label>
+        <input id="units_replaced" type="number" min="0" name="units_replaced"
+               value="{{ candidate.documents[0].units_replaced if candidate.documents[0].units_replaced is not none else '' }}">
+        <label for="affordability">Affordability band, if stated</label>
+        <input id="affordability" type="text" name="affordability"
+               value="{{ candidate.documents[0].affordability or '' }}">
+        <label for="note">Reviewer note (internal)</label>
+        <input id="note" type="text" name="note" placeholder="What you checked">
+        <button class="button" type="submit">Confirm and publish Level 3</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h3>Reject</h3>
+      <p class="small">Use this when the document does not support demolition of rental units, or
+        the address is wrong. The reason is recorded; the candidate leaves the queue.</p>
+      <form method="post" action="/admin/candidate/{{ candidate.id }}/reject" class="form-row">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label for="reject_note">Reason</label>
+        <input id="reject_note" type="text" name="note" placeholder="e.g. document covers a different address">
+        <button class="button secondary" type="submit">Reject candidate</button>
+      </form>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <h3>Review history</h3>
+      {% if candidate.reviews %}
+        <ul class="small" style="padding-left:18px">
+          {% for review in candidate.reviews %}
+          <li>{{ review.created_at|datetime }} — <strong>{{ review.decision }}</strong>
+            by {{ review.reviewer }}{% if review.note %}: {{ review.note }}{% endif %}</li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="small">No decision recorded yet.</p>
+      {% endif %}
+    </div>
+  </aside>
+</div>
+{% endblock %}

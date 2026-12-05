@@ -120,6 +120,23 @@ def command_evaluate() -> int:
     return 0
 
 
+def command_admin_password() -> int:
+    import getpass
+
+    from demolition_watch.web.session import hash_password
+
+    password = getpass.getpass("New operator password: ")
+    if len(password) < 12:
+        print("Use at least 12 characters.")
+        return 2
+    if password != getpass.getpass("Repeat: "):
+        print("Passwords did not match.")
+        return 2
+    print("\nSet this in the environment:\n")
+    print(f"DW_ADMIN_PASSWORD_HASH='{hash_password(password)}'")
+    return 0
+
+
 def command_serve(args: argparse.Namespace) -> int:
     import uvicorn
 
@@ -169,6 +186,10 @@ def main(argv: list[str] | None = None) -> int:
         "evaluate", help="temporal-leakage audit against the approved register"
     )
 
+    subparsers.add_parser(
+        "admin-password", help="print a hash for DW_ADMIN_PASSWORD_HASH"
+    )
+
     serve_parser = subparsers.add_parser("serve", help="run the public website")
     serve_parser.add_argument("--host", default="127.0.0.1")
     serve_parser.add_argument("--port", type=int, default=8000)
@@ -188,6 +209,8 @@ def main(argv: list[str] | None = None) -> int:
         return command_evaluate()
     if args.command == "serve":
         return command_serve(args)
+    if args.command == "admin-password":
+        return command_admin_password()
     return command_stats()
 
 
