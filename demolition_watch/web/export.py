@@ -66,7 +66,7 @@ def public_index(conn: psycopg.Connection, since: str | None = None) -> list[dic
                    )) filter (where a.id is not null), '[]'::jsonb) as applications
             from property p
             join property_link pl on pl.property_id = p.id
-                and pl.entity_type in ('application', 'demolition_approval')
+                and pl.entity_type in ('application', 'demolition_approval', 'rental_building')
             left join application a on pl.entity_type = 'application' and a.id = pl.entity_id
             left join candidate_assessment ca on ca.application_id = a.id and ca.is_current
             group by p.id

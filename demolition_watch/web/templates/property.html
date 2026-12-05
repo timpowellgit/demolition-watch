@@ -8,7 +8,11 @@
   <p class="eyebrow"><a href="/search">Address search</a> / {{ detail.property.ward_name or detail.property.municipality|title }}</p>
   <h1>{{ detail.property.display_address }}</h1>
   <p>
+    {% if detail.level == 0 %}
+    <span class="badge neutral">Rental building on record</span>
+    {% else %}
     <span class="badge l{{ detail.level }}">{{ level_name(detail.level) }}</span>
+    {% endif %}
     {% if detail.approvals %}<strong class="small">Council approval on record</strong>{% endif %}
     {% if detail.level == 2 %}<strong class="small">Unverified automatic flag</strong>{% endif %}
   </p>
@@ -22,6 +26,11 @@
 
 <div class="grid-2">
   <div>
+    {% if not detail.applications %}
+    <p class="small">No development application is recorded at this address. It is listed because
+      it is a registered rental building; the contact below is the management company on that
+      record, not a demolition notice.</p>
+    {% endif %}
     <h2>Applications at this address</h2>
     {% if detail.applications %}
       {% for app in detail.applications %}

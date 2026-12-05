@@ -189,7 +189,7 @@ def property_details(conn: psycopg.Connection, property_ids: list[int]) -> dict[
 
     for detail in details.values():
         levels = [row['evidence_level'] for row in detail['applications'] if row['evidence_level']]
-        detail['level'] = 3 if detail['approvals'] else max(levels, default=1)
+        detail['level'] = 3 if detail['approvals'] else (max(levels) if levels else 0)
     return details
 
 
