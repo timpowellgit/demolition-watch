@@ -128,6 +128,10 @@
           {% if building.storeys %} · {{ building.storeys }} storeys{% endif %}
           {% if building.year_built %} · built {{ building.year_built }}{% endif %}
         </p>
+        {% if building.provider_name %}
+        <p class="small">Managed by <strong>{{ building.provider_name }}</strong>
+          {% if building.source == 'rentsafe' %}· registered management company{% else %}· housing provider{% endif %}</p>
+        {% endif %}
         {% endfor %}
         <p class="small">Registration confirms a building is in the programme, not that every
           unit is rented or that a proposal will proceed.</p>
@@ -161,6 +165,25 @@
         </form>
         <p class="small" style="margin-top:10px">Double opt-in. One email per material change.
           Unsubscribe any time. We store your address and this property only.</p>
+      {% endif %}
+    </div>
+
+    {% set ns = namespace(manager=false) %}
+    {% for building in detail.buildings %}{% if building.provider_name %}{% set ns.manager = true %}{% endif %}{% endfor %}
+    <div class="card">
+      <h3>Who to contact</h3>
+      {% if ns.manager %}
+        {% for building in detail.buildings if building.provider_name %}
+        <p class="small"><strong>{{ building.provider_name }}</strong>
+          {% if building.source == 'rentsafe' %}— management company on the RentSafeTO record{% else %}— housing provider{% endif %}</p>
+        {% endfor %}
+        <p class="small">Ask for the demolition contractor and the tenant assistance plan. This is a
+          business contact from a City record, not a resident's details.</p>
+      {% else %}
+        <p class="small">No management company is published for this address. For a house demolition,
+          City rules require a Residential Infill notice with the builder's contact to stand at the
+          property line for at least five business days before work starts. The City's 311 line can
+          also confirm the permit holder.</p>
       {% endif %}
     </div>
 
