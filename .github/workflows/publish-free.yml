@@ -33,6 +33,7 @@ jobs:
       DW_EMAIL_ENABLED: '0'
       DW_DATA_DIR: data
       SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt
+      PYTHONUNBUFFERED: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -44,6 +45,8 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Load only deployment secrets from personal 1Password
         uses: 1password/load-secrets-action@v5
+        with:
+          export-env: true
         env:
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
           APP_DATABASE_URL: op://DemolitionWatchDeploy/neon-runtime/uri
@@ -52,7 +55,7 @@ jobs:
         run: |
           python - <<'PY'
           import os
-          for key in ('APP_DATABASE_URL', 'SITE_URL', 'DW_CONTACT'):
+          for key in ('APP_DATABASE_URL', 'CLOUDFLARE_API_TOKEN', 'SITE_URL', 'DW_CONTACT'):
               if not os.environ.get(key):
                   raise SystemExit(f'Missing {key}; configure the free-production environment')
           if not os.environ['SITE_URL'].startswith('https://'):
