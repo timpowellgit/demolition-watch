@@ -173,7 +173,10 @@ class LevelThreeConstraintTest(unittest.TestCase):
     def test_level_three_without_a_document_is_rejected(self):
         with self.conn.cursor() as cursor:
             cursor.execute("select id from application limit 1")
-            application_id = cursor.fetchone()[0]
+            row = cursor.fetchone()
+        if row is None:
+            self.skipTest("database has no applications")
+        application_id = row[0]
         with self.assertRaises(psycopg.errors.CheckViolation):
             with self.conn.transaction():
                 with self.conn.cursor() as cursor:
