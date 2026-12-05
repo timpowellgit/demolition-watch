@@ -614,6 +614,101 @@ def mississauga_record(row: dict) -> dict | None:
     }
 
 
+BRAMPTON_PERMITS = (
+    "https://maps1.brampton.ca/arcgis/rest/services/"
+    "BuildingPermit/Building_Permits/MapServer/0"
+)
+
+
+def download_brampton_permits(since: dt.date) -> list[dict]:
+    """Brampton publishes demolition work as a permit type, with coordinates."""
+    features: list[dict] = []
+    offset = 0
+    while True:
+        params = {
+            "where": "WORKDESC LIKE '%Demolition%'",
+            "outFields": "*",
+            "returnGeometry": "true",
+            "outSR": "4326",
+            "resultOffset": offset,
+            "resultRecordCount": 2000,
+            "orderByFields": "INDATE DESC",
+            "f": "json",
+        }
+        payload = http.get_json(f"{BRAMPTON_PERMITS}/query?{urllib.parse.urlencode(params)}")
+        batch = payload.get("features", [])
+        if not batch:
+            return features
+        features.extend(batch)
+        oldest = to_date(batch[-1]["attributes"].get("INDATE"))
+        if len(batch) < 2000 or (oldest and oldest < since):
+            return [
+                feature for feature in features
+                if (to_date(feature["attributes"].get("ISSUEDATE"))
+                    or to_date(feature["attributes"].get("INDATE")) or since) >= since
+            ]
+        offset += 2000
+
+
+def brampton_record(feature: dict) -> dict | None:
+    row = feature.get("attributes") or {}
+    address = clean(row.get("ADDRESS"))
+    number = clean(row.get("PERMITNUMBER"))
+    if not address or not number:
+        return None
+    address = address.split(",")[0].strip()
+    applied = to_date(row.get("INDATE"))
+    issued = to_date(row.get("ISSUEDATE"))
+    activity = issued or applied
+    if not activity:
+        return None
+    status = clean(row.get("STATUSDESC")) or "Status unlisted"
+    subtype = (row.get("SUBDESC") or "").lower()
+    description = row.get("WORKDESC") or ""
+    scope = "Partial or accessory structure" if "accessory" in subtype else "Whole building described"
+    latitude = (feature.get("geometry") or {}).get("y")
+    longitude = (feature.get("geometry") or {}).get("x")
+    if not isinstance(latitude, (int, float)) or not isinstance(longitude, (int, float)):
+        latitude = longitude = None
+    closed = status.lower() in ("closed", "cancelled", "canceled")
+    return {
+        "id": hashlib.sha256(f"brampton|{number}".encode()).hexdigest()[:16],
+        "number": number,
+        "revision": None,
+        "address": f"{address.upper()}, BRAMPTON",
+        "city": "Brampton",
+        "work": "Demolition",
+        "scope": scope,
+        "status": status,
+        "stage": "cleared" if closed else ("issued" if issued else "other"),
+        "structure": clean(row.get("SUBDESC")),
+        "current_use": None,
+        "proposed_use": None,
+        "purpose": None,
+        "builder": clean(row.get("CONTRACTOR")),
+        "masonry_mentioned": bool(MATERIALS.search(description)),
+        "existing_materials": [],
+        "other_materials": [],
+        "filed": applied.isoformat() if applied else None,
+        "issued": issued.isoformat() if issued else None,
+        "closed": None,
+        "source": BRAMPTON_PERMITS.rsplit("/", 1)[0],
+        "activity": activity.isoformat(),
+        "latitude": latitude,
+        "longitude": longitude,
+        "ward": None,
+        "street_view": street_view_url(latitude, longitude) if latitude and longitude else None,
+        "maps": search_map_url(f"{address}, Brampton"),
+        "demolition_area": None,
+        "rental_building": None,
+        "heritage": [],
+        "related": [],
+        "same_permit_addresses": [],
+        "description": clean(description),
+        "units": clean(row.get("DWELLINGS")),
+    }
+
+
 def snapshot_path() -> Path:
     return config.DATA_DIR / "salvage-public.json"
 
@@ -670,6 +765,14 @@ def refresh(*, skip_if_current: bool = False) -> dict | None:
                 records.append(record)
     except (OSError, RuntimeError, ValueError):
         print("Mississauga permits temporarily unavailable; publishing Toronto records")
+
+    try:
+        for feature in download_brampton_permits(now.date() - dt.timedelta(days=HISTORY_DAYS - 1)):
+            record = brampton_record(feature)
+            if record is not None:
+                records.append(record)
+    except (OSError, RuntimeError, ValueError):
+        print("Brampton permits temporarily unavailable; publishing other cities")
 
     # Hamilton's open permit table was last updated in December 2023, so it
     # contributes nothing to a rolling 12-month window. Its adapter and tests
