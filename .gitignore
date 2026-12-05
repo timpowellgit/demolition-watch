@@ -1,0 +1,28 @@
+# Data and local state
+data/
+*.csv
+*.json.gz
+*.sqlite
+*.duckdb
+
+# Environments
+.env
+.env.*
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Editors and OS
+.DS_Store
+.idea/
+.vscode/
+
+# Node (future frontend)
+node_modules/
+dist/
