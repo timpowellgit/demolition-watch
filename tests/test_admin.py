@@ -103,6 +103,55 @@ class AdminGateTest(unittest.TestCase):
         self.assertIn("not configured", response.text.lower())
 
 
+class NoticeTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.client = TestClient(app)
+        self._saved = (config.ADMIN_PASSWORD, config.ADMIN_EMAIL, config.ADMIN_PASSWORD_HASH)
+        config.ADMIN_PASSWORD = "correct-horse"
+        config.ADMIN_PASSWORD_HASH = ""
+        config.ADMIN_EMAIL = "operator@example.com"
+        self.client.post(
+            "/admin/login",
+            data={"email": "operator@example.com", "password": "correct-horse"},
+            headers={"Origin": ORIGIN},
+        )
+
+    def tearDown(self) -> None:
+        config.ADMIN_PASSWORD, config.ADMIN_EMAIL, config.ADMIN_PASSWORD_HASH = self._saved
+
+    def test_notice_requires_a_session(self):
+        anonymous = TestClient(app)
+        response = anonymous.get("/admin/property/1/notice", follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+
+    def test_unknown_property_has_no_notice(self):
+        response = self.client.get("/admin/property/99999999/notice")
+        self.assertEqual(response.status_code, 404)
+
+    def test_verified_notice_contains_the_required_parts(self):
+        conn = db.connect("owner")
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute(
+                    "select pl.property_id from candidate_assessment ca "
+                    "join property_link pl on pl.entity_type = 'application' "
+                    "     and pl.entity_id = ca.application_id "
+                    "where ca.is_current and ca.evidence_level = 3 limit 1"
+                )
+                row = cursor.fetchone()
+        finally:
+            conn.close()
+        if row is None:
+            self.skipTest("no verified proposal in this database")
+
+        response = self.client.get(f"/admin/property/{row[0]}/notice")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("not an eviction notice", response.text.lower())
+        self.assertIn("<svg", response.text)
+        self.assertIn("Open Government Licence", response.text)
+        self.assertIn("independent", response.text.lower())
+
+
 class LevelThreeConstraintTest(unittest.TestCase):
     """Level 3 is impossible without a document, even for direct SQL."""
 

@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Information notice — {{ notice.display_address }}{% endblock %}
+
+{% block content %}
+<article class="notice-sheet">
+  <p class="small no-print"><a href="/admin">← Back to the queue</a></p>
+
+  <p class="small"><strong>Demolition Watch — information notice</strong></p>
+  <h1 style="margin-bottom:4px">{{ notice.display_address }}</h1>
+  <p class="small" style="margin-top:0">
+    {% if notice.ward_name %}{{ notice.ward_name }} · {% endif %}
+    Generated {{ notice.reviewed_at|date }}
+  </p>
+
+  <div class="notice" style="border-color:var(--level3);background:#fdf2f2">
+    <p style="margin:0"><strong>This is not an eviction notice.</strong> It does not tell you to
+      leave, and it is not from your landlord or the City. It is an independent summary of a
+      public planning document so that people living here have time to find out what is happening
+      and get advice.</p>
+  </div>
+
+  <h2>What the City document says</h2>
+  <p>{{ notice.reason }}</p>
+
+  {% set values = notice.values or {} %}
+  {% if values.units_demolished %}
+  <table style="max-width:520px">
+    <tbody>
+      {% if values.units_existing %}<tr><th>Existing rental units</th><td class="num">{{ values.units_existing }}</td></tr>{% endif %}
+      <tr><th>Rental units the proposal would demolish</th><td class="num"><strong>{{ values.units_demolished }}</strong></td></tr>
+      {% if values.units_replaced %}<tr><th>Replacement rental units proposed</th><td class="num">{{ values.units_replaced }}</td></tr>{% endif %}
+      {% if values.affordability %}<tr><th>Affordability stated</th><td>{{ values.affordability }}</td></tr>{% endif %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  <h2>The application</h2>
+  <dl class="meta">
+    <dt>Application</dt><dd class="mono">{{ notice.application_number }}</dd>
+    <dt>Status at last check</dt><dd>{{ notice.status or 'not stated' }}</dd>
+    <dt>Filed</dt><dd>{{ notice.submitted_at|date or 'date not published' }}</dd>
+    {% if notice.aic_url %}<dt>City page</dt><dd class="mono small">{{ notice.aic_url }}</dd>{% endif %}
+  </dl>
+
+  {% if document %}
+  <h2>Source document</h2>
+  <p class="small">{{ document.title }}<br>
+    Retrieved {{ document.retrieved_at|date }} by {{ document.reviewer }}.<br>
+    {{ document.document_url }}</p>
+  {% endif %}
+
+  <div style="display:flex;gap:20px;align-items:center;margin-top:24px;flex-wrap:wrap">
+    <div style="width:132px;height:132px">{{ qr_svg|safe }}</div>
+    <div class="small" style="max-width:320px">
+      <strong>Scan for the full record and its sources</strong><br>
+      <span class="mono">{{ page_url }}</span>
+    </div>
+  </div>
+
+  <h2>What you can do</h2>
+  <ul>
+    <li>Talk to a tenant union or a community legal clinic before responding to anything.</li>
+    <li>Ask the City's Rental Housing staff about the application using the number above.</li>
+    <li>Keep your own copy of this notice and of any letter you receive from a landlord.</li>
+  </ul>
+
+  <p class="small" style="margin-top:28px">
+    Produced by <strong>Demolition Watch</strong>, an independent public-interest project. Not
+    affiliated with the City of Toronto. Contains information licensed under the Open Government
+    Licence – Toronto. Reviewed by {{ notice.reviewer or 'an operator' }} on
+    {{ notice.reviewed_at|date }}.
+  </p>
+
+  <p class="no-print"><button class="button" onclick="window.print()">Print this notice</button></p>
+</article>
+{% endblock %}

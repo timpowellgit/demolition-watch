@@ -231,6 +231,68 @@ def _load_candidate(conn: psycopg.Connection, assessment_id: int) -> dict | None
     return candidate
 
 
+@router.get("/property/{property_id}/notice", response_class=HTMLResponse)
+def printable_notice(request: Request, property_id: int):
+    import io
+
+    import segno
+
+    conn = _connect()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                """
+                select ca.reason, ca.source_refs, ca.assessed_at,
+                       a.application_number, a.status, a.aic_url, a.submitted_at,
+                       p.display_address, p.ward_name,
+                       (ca.source_refs->'document'->>'id')::bigint as document_id,
+                       rr.values, rr.reviewer, rr.created_at as reviewed_at
+                from candidate_assessment ca
+                join application a on a.id = ca.application_id
+                join property_link pl
+                       on pl.entity_type = 'application' and pl.entity_id = a.id
+                join property p on p.id = pl.property_id
+                left join lateral (
+                    select values, reviewer, created_at from review_record
+                    where application_id = a.id and decision = 'confirmed'
+                    order by created_at desc limit 1
+                ) rr on true
+                where pl.property_id = %s and ca.is_current and ca.evidence_level = 3
+                order by ca.assessed_at desc limit 1
+                """,
+                (property_id,),
+            )
+            notice = cursor.fetchone()
+            if notice is None:
+                raise HTTPException(
+                    status_code=404,
+                    detail="No verified demolition proposal at this address",
+                )
+            cursor.execute(
+                "select * from document_evidence where id = %s", (notice["document_id"],)
+            )
+            document = cursor.fetchone()
+    finally:
+        conn.close()
+
+    from demolition_watch.web.templating import slugify
+
+    page_url = f"{config.SITE_URL}/property/{property_id}/{slugify(notice['display_address'])}"
+    qr = segno.make(page_url, error="m")
+    buffer = io.BytesIO()
+    qr.save(buffer, kind="svg", scale=4, border=2, xmldecl=False, svgns=True)
+    qr_svg = buffer.getvalue().decode("utf-8")
+
+    return _render(
+        request,
+        "notice.html",
+        notice=notice,
+        document=document,
+        page_url=page_url,
+        qr_svg=qr_svg,
+    )
+
+
 @router.get("/candidate/{assessment_id}", response_class=HTMLResponse)
 def candidate_page(request: Request, assessment_id: int, uploaded: str | None = None):
     conn = _connect()

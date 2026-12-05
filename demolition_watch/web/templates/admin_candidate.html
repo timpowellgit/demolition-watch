@@ -141,6 +141,16 @@
     </div>
     {% endif %}
 
+    {% set confirmed = candidate.reviews | selectattr('decision', 'equalto', 'confirmed') | list %}
+    {% if confirmed %}
+    <div class="card">
+      <h3>Printable notice</h3>
+      <p class="small">A one-page notice for this address, with the unit counts, the source
+        document and a QR code to the public record.</p>
+      <p><a class="button" href="/admin/property/{{ candidate.property_id }}/notice">Open notice</a></p>
+    </div>
+    {% endif %}
+
     <div class="card">
       <h3>Review history</h3>
       {% if candidate.reviews %}
