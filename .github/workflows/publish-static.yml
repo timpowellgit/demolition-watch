@@ -73,6 +73,14 @@ jobs:
             echo "no published snapshot yet; building one from the permit feeds"
             timeout 420 python -m demolition_watch salvage-refresh
           fi
+      - name: Show non-secret database parameters
+        run: |
+          python - <<'PY'
+          import os, urllib.parse as u
+          p = u.urlsplit(os.environ['APP_DATABASE_URL'])
+          print('host', p.hostname, 'port', p.port, 'db', p.path)
+          print('params', dict(u.parse_qsl(p.query)))
+          PY
       - name: Export public assets
         run: python -m demolition_watch export --since 2023-01-01
       - name: Publish static assets only

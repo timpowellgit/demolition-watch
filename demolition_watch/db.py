@@ -29,7 +29,9 @@ def _bounded(url: str) -> str:
     if "connect_timeout=" not in url:
         additions.append("connect_timeout=15")
     if ".neon.tech" in url and "sslmode=verify-full" in url and "sslrootcert=" not in url:
-        additions.append("sslrootcert=system")
+        # libpq's "system" value is not supported by every build; the Debian
+        # and Ubuntu bundle lives at a fixed path.
+        additions.append("sslrootcert=/etc/ssl/certs/ca-certificates.crt")
     if not additions:
         return url
     separator = "&" if "?" in url else "?"

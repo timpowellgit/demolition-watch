@@ -78,7 +78,7 @@ class DsnTest(unittest.TestCase):
         from demolition_watch.db import _bounded
         out = _bounded("postgresql://u:p@ep-x.us-east-2.aws.neon.tech/db?sslmode=verify-full&channel_binding=require")
         self.assertIn("sslmode=verify-full", out)
-        self.assertIn("sslrootcert=system", out)
+        self.assertIn("sslrootcert=/etc/ssl/certs/ca-certificates.crt", out)
         self.assertIn("connect_timeout=15", out)
 
     def test_local_dsn_only_gains_a_timeout(self):
