@@ -4,6 +4,11 @@ name: Publish site only (no data refresh)
 # salvage snapshot already published. Use after a template, CSS or key change.
 on:
   workflow_dispatch:
+    inputs:
+      refresh_cities:
+        description: "Also re-ingest Caledon, Oakville, Mississauga, Kingston and Brampton"
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -73,6 +78,13 @@ jobs:
             echo "no published snapshot yet; building one from the permit feeds"
             timeout 420 python -m demolition_watch salvage-refresh
           fi
+      - name: Refresh city applications
+        if: inputs.refresh_cities
+        run: |
+          for city in caledon oakville mississauga kingston brampton; do
+            timeout 300 python -m demolition_watch ingest-city --city "$city"
+          done
+          python -m demolition_watch assess
       - name: Show non-secret database parameters
         run: |
           python - <<'PY'
@@ -93,7 +105,11 @@ jobs:
           import json, os, urllib.request
           from pathlib import Path
           expected = json.loads(Path('dist/public/status.json').read_text())
-          with urllib.request.urlopen(os.environ['SITE_URL'] + '/public/status.json', timeout=30) as response:
+          request = urllib.request.Request(
+              os.environ['SITE_URL'] + '/public/status.json',
+              headers={'User-Agent': 'DemolitionWatch/1.0 (+https://demolitionwatch.ca)'},
+          )
+          with urllib.request.urlopen(request, timeout=30) as response:
               actual = json.load(response)
           if actual['generated_at'] != expected['generated_at']:
               raise SystemExit('The public URL is not serving this build')
