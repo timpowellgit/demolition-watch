@@ -5,13 +5,11 @@ from __future__ import annotations
 import psycopg
 from psycopg.rows import dict_row
 
-from demolition_watch import config
+from demolition_watch import db
 
 
 def connect() -> psycopg.Connection:
-    return psycopg.connect(
-        config.APP_DATABASE_URL, row_factory=dict_row
-    )
+    return db.connect("app", row_factory=dict_row)
 
 
 def overview(conn: psycopg.Connection) -> dict:

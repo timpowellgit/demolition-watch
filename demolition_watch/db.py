@@ -35,7 +35,7 @@ def _bounded(url: str) -> str:
     return url + separator + "&".join(params)
 
 
-def connect(role: str = "owner") -> psycopg.Connection:
+def connect(role: str = "owner", row_factory=None) -> psycopg.Connection:
     """Open a connection as the schema owner or the least-privilege app role."""
     if role == "owner":
         url = config.DATABASE_URL
@@ -47,7 +47,7 @@ def connect(role: str = "owner") -> psycopg.Connection:
             )
     else:
         raise ValueError(f"unknown role {role!r}")
-    return psycopg.connect(_bounded(url), autocommit=False)
+    return psycopg.connect(_bounded(url), autocommit=False, row_factory=row_factory)
 
 
 def applied_versions(conn: psycopg.Connection) -> set[int]:

@@ -11,7 +11,7 @@ import datetime
 import psycopg
 from psycopg.rows import dict_row
 
-from demolition_watch import config
+from demolition_watch import config, db
 from demolition_watch.notify import mailer
 
 WATCHED_EVENTS = {
@@ -31,9 +31,7 @@ LEVEL_SENTENCE = {
 
 
 def _connect() -> psycopg.Connection:
-    return psycopg.connect(
-        config.APP_DATABASE_URL, row_factory=dict_row
-    )
+    return db.connect("app", row_factory=dict_row)
 
 
 def _subscribers(conn: psycopg.Connection) -> list[dict]:

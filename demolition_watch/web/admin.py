@@ -18,7 +18,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from demolition_watch import config
+from demolition_watch import config, db
 from demolition_watch.review import extract
 from demolition_watch.web import session
 from demolition_watch.web.templating import templates
@@ -31,9 +31,7 @@ LOGIN_LIMIT = 5
 
 
 def _connect() -> psycopg.Connection:
-    return psycopg.connect(
-        config.APP_DATABASE_URL, row_factory=dict_row
-    )
+    return db.connect("app", row_factory=dict_row)
 
 
 def _render(request: Request, name: str, **context) -> HTMLResponse:
