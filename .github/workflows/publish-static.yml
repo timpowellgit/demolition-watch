@@ -4,13 +4,22 @@ name: Publish site only (no data refresh)
 # salvage snapshot already published. Use after a template, CSS or key change.
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'demolition_watch/web/**'
+      - 'demolition_watch/salvage.py'
+      - 'demolition_watch/addresses.py'
+      - 'wrangler.jsonc'
+      - 'requirements.txt'
+      - '.github/workflows/publish-static.yml'
 
 permissions:
   contents: read
 
 concurrency:
-  group: free-public-release
-  cancel-in-progress: false
+  group: free-static-release
+  cancel-in-progress: true
 
 jobs:
   publish:
