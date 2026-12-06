@@ -1,0 +1,66 @@
+name: Publish site only (no data refresh)
+
+# Rebuilds and deploys the static site from the existing database and the
+# salvage snapshot already published. Use after a template, CSS or key change.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: free-public-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: vars.FREE_RELEASE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: free-production
+    env:
+      APP_DATABASE_URL: ${{ secrets.DW_RUNTIME_DATABASE_URL }}
+      DATABASE_URL: ''
+      SITE_URL: ${{ vars.SITE_URL }}
+      DW_CONTACT: ${{ vars.DW_CONTACT }}
+      DW_EMAIL_ENABLED: '0'
+      DW_GOOGLE_MAPS_KEY: ${{ secrets.DW_GOOGLE_MAPS_KEY }}
+      DW_DATA_DIR: data
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install -r requirements.txt
+      - name: Reuse the published salvage snapshot
+        run: |
+          mkdir -p data
+          curl -fsS --max-time 60 "$SITE_URL/public/salvage.json" -o data/salvage-public.json
+          python - <<'PY'
+          import json, pathlib
+          data = json.loads(pathlib.Path('data/salvage-public.json').read_text())
+          assert data.get('records'), 'published salvage snapshot is empty'
+          print(len(data['records']), 'salvage records reused')
+          PY
+      - name: Export public assets
+        run: python -m demolition_watch export --since 2023-01-01
+      - name: Publish static assets only
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --yes wrangler@4.171.0 deploy
+      - name: Check the published snapshot
+        run: |
+          python - <<'PY'
+          import json, os, urllib.request
+          from pathlib import Path
+          expected = json.loads(Path('dist/public/status.json').read_text())
+          with urllib.request.urlopen(os.environ['SITE_URL'] + '/public/status.json', timeout=30) as response:
+              actual = json.load(response)
+          if actual['generated_at'] != expected['generated_at']:
+              raise SystemExit('The public URL is not serving this build')
+          print('published', actual['generated_at'], 'properties', actual['properties'])
+          PY

@@ -156,6 +156,10 @@ def export_site(
         render("data.html", "data.html", dashboard=queries.dashboard(conn))
         salvage_snapshot = add_public_context(conn, salvage.snapshot())
         render("salvage.html", "salvage.html", snapshot=salvage_snapshot)
+        if salvage_snapshot:
+            # Published so a code-only rebuild can reuse it without touching
+            # the City's feeds.
+            write("public/salvage.json", _json(salvage_snapshot))
         write("salvage-feed.xml", salvage.issued_feed(salvage_snapshot, config.SITE_URL))
         if salvage_snapshot:
             status["salvage_as_of"] = salvage_snapshot["as_of"]
