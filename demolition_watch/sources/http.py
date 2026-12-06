@@ -11,6 +11,10 @@ import urllib.request
 from demolition_watch import config
 
 RETRY_STATUS = {404, 429, 500, 502, 503, 504}
+
+
+def _log(message: str) -> None:
+    print(f"[http] {message}", flush=True)
 MIN_INTERVAL_SECONDS = 1.0
 REQUEST_TIMEOUT = 120
 REQUEST_ATTEMPTS = 3
@@ -36,23 +40,32 @@ def get_bytes(url: str, attempts: int = REQUEST_ATTEMPTS, timeout: int = REQUEST
     for attempt in range(attempts):
         _wait()
         request = urllib.request.Request(url, headers={"User-Agent": config.user_agent()})
+        started = time.monotonic()
         try:
-            deadline = time.monotonic() + timeout
+            deadline = started + timeout
             chunks: list[bytes] = []
             with urllib.request.urlopen(request, timeout=timeout) as response:
                 while True:
                     chunk = response.read(65536)
                     if not chunk:
-                        return b"".join(chunks)
+                        body = b"".join(chunks)
+                        host = urllib.parse.urlsplit(url).hostname or "?"
+                        _log(f"{host} {len(body)}b attempt {attempt + 1} {time.monotonic() - started:.1f}s")
+                        return body
                     chunks.append(chunk)
                     if time.monotonic() > deadline:
                         raise TimeoutError(f"download exceeded {timeout}s: {url}")
         except urllib.error.HTTPError as error:
             last_error = error
+            _log(f"HTTP {error.code} attempt {attempt + 1} {url[:80]}")
             if error.code not in RETRY_STATUS:
                 raise
         except urllib.error.URLError as error:
             last_error = error
+            _log(f"network error attempt {attempt + 1} {error.reason} {url[:80]}")
+        except TimeoutError:
+            _log(f"timeout {time.monotonic() - started:.0f}s attempt {attempt + 1} {url[:80]}")
+            raise
         time.sleep(2 * (attempt + 1))
     raise RuntimeError(f"failed to download {url}") from last_error
 

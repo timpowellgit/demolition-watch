@@ -34,6 +34,10 @@ class Snapshot:
     source_version: str | None = None
 
 
+def _log(message: str) -> None:
+    print(f"[fetch] {message}", flush=True)
+
+
 def _utcnow() -> datetime.datetime:
     return datetime.datetime.now(datetime.UTC)
 
@@ -56,6 +60,7 @@ def _aic_rows() -> list[dict]:
         payload = http.get_json(f"{catalog.AIC_LAYER}?{query}")
         batch = [feature["attributes"] for feature in payload.get("features", [])]
         rows.extend(batch)
+        _log(f"aic {len(rows)} rows (page {len(rows) // page})")
         if len(batch) < page:
             return rows
 
@@ -72,6 +77,7 @@ def _datastore_rows(resource_id: str) -> list[dict]:
         )["result"]
         batch = payload["records"]
         rows.extend(batch)
+        _log(f"datastore {resource_id[:8]} {len(rows)} rows")
         if len(batch) < page:
             return rows
 
@@ -93,6 +99,7 @@ def _filtered_rows(resource_id: str, filters: dict, fields: tuple[str, ...]) -> 
         )["result"]
         batch = payload["records"]
         rows.extend({field: record.get(field) for field in fields} for record in batch)
+        _log(f"filtered {resource_id[:8]} {len(rows)} rows")
         if len(batch) < page:
             return rows
 
