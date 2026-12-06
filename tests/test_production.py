@@ -73,6 +73,19 @@ class ProductionConfigTest(unittest.TestCase):
         )
 
 
+class DsnTest(unittest.TestCase):
+    def test_neon_dsn_is_bounded_and_relaxed(self):
+        from demolition_watch.db import _bounded
+        out = _bounded("postgresql://u:p@ep-x.us-east-2.aws.neon.tech/db?sslmode=verify-full")
+        self.assertIn("sslmode=require", out)
+        self.assertIn("connect_timeout=15", out)
+
+    def test_local_dsn_only_gains_a_timeout(self):
+        from demolition_watch.db import _bounded
+        out = _bounded("postgresql://u:p@localhost/db")
+        self.assertTrue(out.endswith("connect_timeout=15"))
+
+
 class PrivilegeFallbackTest(unittest.TestCase):
     def test_app_role_does_not_fall_back_to_owner(self):
         with mock.patch.object(config, "APP_DATABASE_URL", ""):

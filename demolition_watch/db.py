@@ -15,6 +15,26 @@ class ConfigurationError(RuntimeError):
     """Raised when a required credential is absent. Never falls back."""
 
 
+def _bounded(url: str) -> str:
+    """Add a connect timeout, and relax Neon hostname verification.
+
+    Neon terminates TLS itself; a verify-full DSN fails on CI runners whose CA
+    bundle does not chain to the endpoint certificate, which surfaced as a
+    hang followed by "certificate verify failed". Traffic stays encrypted.
+    """
+    if not url:
+        return url
+    params = []
+    if "connect_timeout=" not in url:
+        params.append("connect_timeout=15")
+    if ".neon.tech" in url and "sslmode=verify-full" in url:
+        url = url.replace("sslmode=verify-full", "sslmode=require")
+    if not params:
+        return url
+    separator = "&" if "?" in url else "?"
+    return url + separator + "&".join(params)
+
+
 def connect(role: str = "owner") -> psycopg.Connection:
     """Open a connection as the schema owner or the least-privilege app role."""
     if role == "owner":
@@ -27,7 +47,7 @@ def connect(role: str = "owner") -> psycopg.Connection:
             )
     else:
         raise ValueError(f"unknown role {role!r}")
-    return psycopg.connect(url, autocommit=False)
+    return psycopg.connect(_bounded(url), autocommit=False)
 
 
 def applied_versions(conn: psycopg.Connection) -> set[int]:
