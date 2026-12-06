@@ -28,7 +28,6 @@ jobs:
     timeout-minutes: 20
     environment: free-production
     env:
-      APP_DATABASE_URL: ${{ secrets.DW_RUNTIME_DATABASE_URL }}
       DATABASE_URL: ''
       SITE_URL: ${{ vars.SITE_URL }}
       DW_CONTACT: ${{ vars.DW_CONTACT }}
@@ -44,16 +43,34 @@ jobs:
         with:
           node-version: '22'
       - run: pip install -r requirements.txt
+      - name: Load deployment secrets
+        uses: 1password/load-secrets-action@v5
+        with:
+          export-env: true
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+          APP_DATABASE_URL: op://DemolitionWatchDeploy/neon-runtime/uri
+          CLOUDFLARE_API_TOKEN: op://DemolitionWatchDeploy/cloudflare-worker-deploy/credential
+      - name: Check required setup
+        run: |
+          python - <<'PY'
+          import os
+          for key in ('APP_DATABASE_URL', 'CLOUDFLARE_API_TOKEN', 'SITE_URL', 'DW_CONTACT'):
+              if not os.environ.get(key):
+                  raise SystemExit(f'Missing {key}')
+          print('configuration present')
+          PY
       - name: Reuse the published salvage snapshot
         run: |
           mkdir -p data
-          curl -fsS --max-time 60 "$SITE_URL/public/salvage.json" -o data/salvage-public.json
-          python - <<'PY'
-          import json, pathlib
-          data = json.loads(pathlib.Path('data/salvage-public.json').read_text())
-          assert data.get('records'), 'published salvage snapshot is empty'
-          print(len(data['records']), 'salvage records reused')
-          PY
+          if curl -fsS --max-time 60 "$SITE_URL/public/salvage.json" -o data/salvage-public.json \
+             && python -c "import json;d=json.load(open('data/salvage-public.json'));assert d.get('records')"; then
+            echo "snapshot reused from $SITE_URL"
+          else
+            rm -f data/salvage-public.json
+            echo "no published snapshot yet; building one from the permit feeds"
+            timeout 420 python -m demolition_watch salvage-refresh
+          fi
       - name: Export public assets
         run: python -m demolition_watch export --since 2023-01-01
       - name: Publish static assets only
