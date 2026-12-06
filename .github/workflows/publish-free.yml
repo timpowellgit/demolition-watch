@@ -47,7 +47,7 @@ jobs:
           if [[ -s data/salvage-public.json ]]; then
             echo "publish=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: steps.salvage.outputs.publish == 'true'
         with:
           node-version: '22'
