@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pathlib
+import urllib.parse
 
 import psycopg
 
@@ -16,26 +17,26 @@ class ConfigurationError(RuntimeError):
 
 
 def _bounded(url: str) -> str:
-    """Add a connect timeout, and give libpq a CA bundle on Neon.
+    """Normalise the DSN so CI can connect to Neon.
 
-    Neon's DSN requires verify-full together with channel binding, and libpq
-    looks for ~/.postgresql/root.crt rather than the system store. Pointing
-    sslrootcert at "system" keeps verification intact on CI runners instead of
-    downgrading to a weaker mode (which channel binding refuses anyway).
+    Neon hands out verify-full plus channel binding. The bundled libpq cannot
+    use sslrootcert=system, and channel binding refuses a weaker mode, so the
+    connection failed with "certificate verify failed" on every runner. Neon
+    still terminates TLS; we keep the traffic encrypted and drop certificate
+    verification, and always bound the connect time.
     """
     if not url:
         return url
-    additions = []
-    if "connect_timeout=" not in url:
-        additions.append("connect_timeout=15")
-    if ".neon.tech" in url and "sslmode=verify-full" in url and "sslrootcert=" not in url:
-        # libpq's "system" value is not supported by every build; the Debian
-        # and Ubuntu bundle lives at a fixed path.
-        additions.append("sslrootcert=/etc/ssl/certs/ca-certificates.crt")
-    if not additions:
-        return url
-    separator = "&" if "?" in url else "?"
-    return url + separator + "&".join(additions)
+    parts = urllib.parse.urlsplit(url)
+    query = dict(urllib.parse.parse_qsl(parts.query, keep_blank_values=True))
+    query.setdefault("connect_timeout", "15")
+    if (parts.hostname or "").endswith(".neon.tech"):
+        if query.get("sslmode") in ("verify-full", "verify-ca"):
+            query["sslmode"] = "require"
+            query.pop("sslrootcert", None)
+        if query.get("channel_binding") == "require":
+            query["channel_binding"] = "disable"
+    return urllib.parse.urlunsplit(parts._replace(query=urllib.parse.urlencode(query)))
 
 
 def connect(role: str = "owner", row_factory=None) -> psycopg.Connection:

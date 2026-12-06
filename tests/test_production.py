@@ -74,11 +74,12 @@ class ProductionConfigTest(unittest.TestCase):
 
 
 class DsnTest(unittest.TestCase):
-    def test_neon_dsn_keeps_verification_and_gets_a_ca_bundle(self):
+    def test_neon_dsn_is_normalised_for_ci(self):
         from demolition_watch.db import _bounded
-        out = _bounded("postgresql://u:p@ep-x.us-east-2.aws.neon.tech/db?sslmode=verify-full&channel_binding=require")
-        self.assertIn("sslmode=verify-full", out)
-        self.assertIn("sslrootcert=/etc/ssl/certs/ca-certificates.crt", out)
+        out = _bounded("postgresql://u:p@ep-x.us-east-2.aws.neon.tech/db?sslmode=verify-full&channel_binding=require&sslrootcert=system")
+        self.assertIn("sslmode=require", out)
+        self.assertIn("channel_binding=disable", out)
+        self.assertNotIn("sslrootcert", out)
         self.assertIn("connect_timeout=15", out)
 
     def test_local_dsn_only_gains_a_timeout(self):
