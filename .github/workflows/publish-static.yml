@@ -82,7 +82,7 @@ jobs:
           print('params', dict(u.parse_qsl(p.query)))
           PY
       - name: Export public assets
-        run: python -m demolition_watch export --since 2023-01-01
+        run: python -m demolition_watch export --since 2023-01-01 --allow-stale-sources
       - name: Publish static assets only
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}

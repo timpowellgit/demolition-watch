@@ -28,22 +28,35 @@ def _json(value: object) -> str:
     return json.dumps(value, ensure_ascii=False, default=str, separators=(",", ":"))
 
 
-def source_status(conn: psycopg.Connection, max_age_hours: float) -> dict:
-    """Require every configured source, not just one recent successful source."""
+def source_status(
+    conn: psycopg.Connection, max_age_hours: float, allow_stale: bool = False
+) -> dict:
+    """Require every configured source, not just one recent successful source.
+
+    A code-only publish reuses the database as it stands; a later failed run
+    does not invalidate the last good import, so callers may ask for the latest
+    successful run instead of refusing.
+    """
+    statuses = ("succeeded", "skipped")
+    sql = (
+        "select distinct on (source) source, status, finished_at "
+        "from ingestion_run where source = any(%s)"
+        + (" and status = any(%s)" if allow_stale else "")
+        + " order by source, id desc"
+    )
+    params = (list(catalog.DATASET_ORDER),) if not allow_stale else (
+        list(catalog.DATASET_ORDER), list(statuses)
+    )
     with conn.cursor() as cursor:
-        cursor.execute(
-            "select distinct on (source) source, status, finished_at "
-            "from ingestion_run where source = any(%s) order by source, id desc",
-            (list(catalog.DATASET_ORDER),),
-        )
+        cursor.execute(sql, params)
         rows = {row["source"]: row for row in cursor.fetchall()}
     conn.rollback()
     now = datetime.datetime.now(datetime.UTC)
     for source in catalog.DATASET_ORDER:
         row = rows.get(source)
-        if not row or row["status"] not in ("succeeded", "skipped") or not row["finished_at"]:
-            raise ValueError(f"Cannot publish: {source} has no successful latest run")
-        if (now - row["finished_at"]).total_seconds() > max_age_hours * 3600:
+        if not row or row["status"] not in statuses or not row["finished_at"]:
+            raise ValueError(f"Cannot publish: {source} has no successful run")
+        if not allow_stale and (now - row["finished_at"]).total_seconds() > max_age_hours * 3600:
             raise ValueError(f"Cannot publish: {source} is older than {max_age_hours:g} hours")
     return {
         "generated_at": now.isoformat(),
@@ -108,6 +121,7 @@ def export_site(
     max_age_hours: float = 36,
     limit: int | None = None,
     since: str | None = None,
+    allow_stale: bool = False,
 ) -> dict:
     """Render a fresh directory. A limited export is a local preview, never deploy it."""
     origin = urlsplit(config.SITE_URL)
@@ -124,7 +138,7 @@ def export_site(
         # Queries may roll back between reads. Make every transaction read-only.
         conn.execute("set default_transaction_read_only = on")
         conn.commit()
-        status = source_status(conn, max_age_hours)
+        status = source_status(conn, max_age_hours, allow_stale)
         rows = public_index(conn, since)
         if limit is not None:
             rows = rows[:limit]

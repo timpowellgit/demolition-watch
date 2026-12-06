@@ -282,6 +282,11 @@ def main(argv: list[str] | None = None) -> int:
     export_parser = subparsers.add_parser("export", help="build the free public static release")
     export_parser.add_argument("--output", default="dist")
     export_parser.add_argument("--since", help="only properties with an application on or after this date")
+    export_parser.add_argument(
+        "--allow-stale-sources",
+        action="store_true",
+        help="publish from the last successful import even if a newer run failed",
+    )
     export_parser.add_argument("--max-age-hours", type=float, default=36)
     export_parser.add_argument("--limit", type=int, help="local preview only: limit property pages")
 
@@ -306,6 +311,7 @@ def main(argv: list[str] | None = None) -> int:
                 max_age_hours=args.max_age_hours,
                 limit=args.limit,
                 since=args.since,
+                allow_stale=args.allow_stale_sources,
             )
         except ValueError as error:
             print(str(error), file=sys.stderr)
