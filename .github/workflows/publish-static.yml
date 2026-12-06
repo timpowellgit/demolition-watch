@@ -10,6 +10,8 @@ on:
       - 'demolition_watch/web/**'
       - 'demolition_watch/salvage.py'
       - 'demolition_watch/addresses.py'
+      - 'demolition_watch/db.py'
+      - 'demolition_watch/config.py'
       - 'wrangler.jsonc'
       - 'requirements.txt'
       - '.github/workflows/publish-static.yml'

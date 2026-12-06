@@ -16,23 +16,24 @@ class ConfigurationError(RuntimeError):
 
 
 def _bounded(url: str) -> str:
-    """Add a connect timeout, and relax Neon hostname verification.
+    """Add a connect timeout, and give libpq a CA bundle on Neon.
 
-    Neon terminates TLS itself; a verify-full DSN fails on CI runners whose CA
-    bundle does not chain to the endpoint certificate, which surfaced as a
-    hang followed by "certificate verify failed". Traffic stays encrypted.
+    Neon's DSN requires verify-full together with channel binding, and libpq
+    looks for ~/.postgresql/root.crt rather than the system store. Pointing
+    sslrootcert at "system" keeps verification intact on CI runners instead of
+    downgrading to a weaker mode (which channel binding refuses anyway).
     """
     if not url:
         return url
-    params = []
+    additions = []
     if "connect_timeout=" not in url:
-        params.append("connect_timeout=15")
-    if ".neon.tech" in url and "sslmode=verify-full" in url:
-        url = url.replace("sslmode=verify-full", "sslmode=require")
-    if not params:
+        additions.append("connect_timeout=15")
+    if ".neon.tech" in url and "sslmode=verify-full" in url and "sslrootcert=" not in url:
+        additions.append("sslrootcert=system")
+    if not additions:
         return url
     separator = "&" if "?" in url else "?"
-    return url + separator + "&".join(params)
+    return url + separator + "&".join(additions)
 
 
 def connect(role: str = "owner", row_factory=None) -> psycopg.Connection:
