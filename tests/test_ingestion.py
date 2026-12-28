@@ -74,6 +74,28 @@ class IngestionTest(unittest.TestCase):
         row.update(overrides)
         return row
 
+    def test_bulk_comparison_keeps_changes_and_new_property_links(self):
+        row = self._aic_row()
+        loaders.load_aic(self.conn, [row], self.run_id)
+        number = loaders.normalise_application_number(row["APPLICATION_NUMBER"])
+        def matches(*rows):
+            return loaders._unchanged_applications(self.conn, {number: rows}, "aic")
+        self.assertEqual(matches(row), {number})
+        self.assertFalse(matches(dict(row, STATUS_DESC="Under Review")))
+        self.assertFalse(matches(row, dict(row, FULL_ADDRESS="125 TESTING ST")))
+        loaders.load_aic(self.conn, [row, dict(row, FULL_ADDRESS="125 TESTING ST")], self.run_id)
+        self.assertEqual(self._count("select count(*) from property_link l join application a "
+                                     "on l.entity_id = a.id where l.entity_type = 'application' "
+                                     "and a.application_number = %s", (number,)), 2)
+
+    def test_repeated_building_feed_detects_unit_changes(self):
+        row = {"RSN": "test-123", "SITE_ADDRESS": "123 TESTING ST", "CONFIRMED_UNITS": "22"}
+        loaders.load_rentsafe(self.conn, [row], self.run_id)
+        self.assertEqual(loaders._changed_rows(self.conn, [row], "rentsafe", "RSN"), [])
+        changed = dict(row, CONFIRMED_UNITS="23")
+        loaders.load_rentsafe(self.conn, [changed], self.run_id)
+        self.assertEqual(self._count("select units from rental_building where external_id='test-123'"), 23)
+
     def test_aic_row_is_normalised_and_linked(self):
         written = loaders.load_aic(self.conn, [self._aic_row()], self.run_id)
 

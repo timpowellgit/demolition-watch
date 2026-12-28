@@ -14,6 +14,7 @@ import traceback
 import psycopg
 from psycopg.types.json import Jsonb
 
+from demolition_watch.addresses import address_key, parse_addresses_ordered
 from demolition_watch.ingest import events
 from demolition_watch.ingest.store import (
     PropertyStore,
@@ -188,6 +189,107 @@ def _link_application(
 # ---------------------------------------------------------------- applications
 
 
+def _street_address(row: dict) -> str:
+    return " ".join(
+        part
+        for part in (
+            clean(row.get("STREET_NUM")),
+            clean(row.get("STREET_NAME")),
+            clean(row.get("STREET_TYPE")),
+            clean(row.get("STREET_DIRECTION")),
+        )
+        if part
+    )
+
+
+def _aic_fields(number: str, first: dict) -> dict:
+    return {
+        "folder_rsn": to_int(first.get("FOLDERRSN")),
+        "application_type": clean(first.get("APPLICATION_TYPE")),
+        "folder_type": clean(first.get("FOLDERTYPE_DESC")),
+        "status": clean(first.get("STATUS_DESC")),
+        "submitted_at": to_date(first.get("SUBMIT_DATE")),
+        "description": clean(first.get("FOLDERDESCRIPTION")),
+        "ward_name": clean(first.get("WARD_NAME")),
+        "aic_url": clean(first.get("AIC_URL")),
+        "application_code": application_code(number),
+    }
+
+
+def _csv_fields(number: str, first: dict) -> dict:
+    return {
+        "folder_rsn": to_int(first.get("FOLDERRSN")),
+        "application_type": clean(first.get("APPLICATION_TYPE")),
+        "status": clean(first.get("STATUS")),
+        "submitted_at": to_date(first.get("DATE_SUBMITTED")),
+        "description": clean(first.get("DESCRIPTION")),
+        "ward_number": to_int(first.get("WARD_NUMBER")),
+        "ward_name": clean(first.get("WARD_NAME")),
+        "aic_url": clean(first.get("APPLICATION_URL")),
+        "parent_folder_number": clean(first.get("PARENT_FOLDER_NUMBER")),
+        "application_code": application_code(number),
+    }
+
+
+def _unchanged_applications(conn, grouped: dict, source: str) -> set[str]:
+    """Avoid per-folder network round trips when all fields and links already match."""
+    if not grouped:
+        return set()
+    columns = ("id", "source", "status_source", *APPLICATION_FIELDS)
+    with conn.cursor() as cursor:
+        cursor.execute("select application_number, " + ", ".join(columns) +
+                       " from application where municipality = 'toronto' and application_number = any(%s)",
+                       (list(grouped),))
+        existing = {number: dict(zip(columns, values)) for number, *values in cursor}
+        if not existing:
+            return set()
+        cursor.execute("""
+            select pa.address_key, p.id, p.latitude, p.longitude, p.ward_name
+            from property_address pa join property p on p.id = pa.property_id
+            where pa.municipality = 'toronto'
+        """)
+        addresses = {key: (pid, lat, lon, ward) for key, pid, lat, lon, ward in cursor}
+        cursor.execute("select entity_id, property_id, is_primary from property_link "
+                       "where entity_type = 'application'")
+        links = {(aid, pid): primary for aid, pid, primary in cursor}
+    unchanged = set()
+    for number, current in existing.items():
+        if source not in current["source"].split("+") or (current["status"] and not current["status_source"]):
+            continue
+        group = grouped[number]
+        fields = (_aic_fields if source == "aic" else _csv_fields)(number, group[0])
+        if any(value is not None and value != current[key] and
+               (current[key] is None or _priority(source) >= _priority(current["source"]))
+               for key, value in fields.items()):
+            continue
+        first = True
+        for row in group:
+            text = clean(row.get("FULL_ADDRESS")) if source == "aic" else _street_address(row)
+            keys = parse_addresses_ordered(text) if text else []
+            if not keys:
+                continue
+            matches = {addresses.get(address_key(*key)) for key in keys}
+            if None in matches or len(matches) != 1:
+                break
+            pid, lat, lon, ward = matches.pop()
+            primary = links.get((current["id"], pid))
+            if primary is None or (first and not primary):
+                break
+            if ward is None and clean(row.get("WARD_NAME")):
+                break
+            if source == "aic" and ((lat is None and to_float(row.get("LATITUDE")) is not None)
+                                    or (lon is None and to_float(row.get("LONGITUDE")) is not None)):
+                break
+            first = False
+        else:
+            unchanged.add(number)
+    if unchanged:
+        conn.execute("update application set last_seen_at = now() where id = any(%s)",
+                     ([existing[number]["id"] for number in unchanged],))
+    print(f"{source}: {len(unchanged)} unchanged out of {len(grouped)} applications", flush=True)
+    return unchanged
+
+
 def _load_aic_folder(
     conn: psycopg.Connection,
     store: PropertyStore,
@@ -195,22 +297,11 @@ def _load_aic_folder(
     group: list[dict],
     run_id: int | None,
 ) -> None:
-    first = group[0]
     application_id = merge_application(
         conn,
         application_number=number,
         source="aic",
-        fields={
-            "folder_rsn": to_int(first.get("FOLDERRSN")),
-            "application_type": clean(first.get("APPLICATION_TYPE")),
-            "folder_type": clean(first.get("FOLDERTYPE_DESC")),
-            "status": clean(first.get("STATUS_DESC")),
-            "submitted_at": to_date(first.get("SUBMIT_DATE")),
-            "description": clean(first.get("FOLDERDESCRIPTION")),
-            "ward_name": clean(first.get("WARD_NAME")),
-            "aic_url": clean(first.get("AIC_URL")),
-            "application_code": application_code(number),
-        },
+        fields=_aic_fields(number, group[0]),
         run_id=run_id,
     )
     property_ids: list[int] = []
@@ -240,8 +331,11 @@ def load_aic(conn: psycopg.Connection, rows: list[dict], run_id: int) -> int:
             continue
         grouped.setdefault(number, []).append(row)
 
-    written = 0
+    unchanged = _unchanged_applications(conn, grouped, "aic")
+    written = len(unchanged)
     for number, group in grouped.items():
+        if number in unchanged:
+            continue
         try:
             with conn.transaction():
                 _load_aic_folder(conn, store, number, group, run_id)
@@ -259,37 +353,16 @@ def _load_csv_application(
     group: list[dict],
     run_id: int | None,
 ) -> None:
-    first = group[0]
     application_id = merge_application(
         conn,
         application_number=number,
         source="csv",
-        fields={
-            "folder_rsn": to_int(first.get("FOLDERRSN")),
-            "application_type": clean(first.get("APPLICATION_TYPE")),
-            "status": clean(first.get("STATUS")),
-            "submitted_at": to_date(first.get("DATE_SUBMITTED")),
-            "description": clean(first.get("DESCRIPTION")),
-            "ward_number": to_int(first.get("WARD_NUMBER")),
-            "ward_name": clean(first.get("WARD_NAME")),
-            "aic_url": clean(first.get("APPLICATION_URL")),
-            "parent_folder_number": clean(first.get("PARENT_FOLDER_NUMBER")),
-            "application_code": application_code(number),
-        },
+        fields=_csv_fields(number, group[0]),
         run_id=run_id,
     )
     property_ids: list[int] = []
     for row in group:
-        address = " ".join(
-            part
-            for part in (
-                clean(row.get("STREET_NUM")),
-                clean(row.get("STREET_NAME")),
-                clean(row.get("STREET_TYPE")),
-                clean(row.get("STREET_DIRECTION")),
-            )
-            if part
-        )
+        address = _street_address(row)
         for property_id in store.resolve(address, ward_name=clean(row.get("WARD_NAME"))):
             if property_id not in property_ids:
                 property_ids.append(property_id)
@@ -312,8 +385,11 @@ def load_development_applications(
             continue
         grouped.setdefault(number, []).append(row)
 
-    written = 0
+    unchanged = _unchanged_applications(conn, grouped, "csv")
+    written = len(unchanged)
     for number, group in grouped.items():
+        if number in unchanged:
+            continue
         try:
             with conn.transaction():
                 _load_csv_application(conn, store, number, group, run_id)
@@ -359,10 +435,34 @@ def _upsert_rental_building(conn: psycopg.Connection, source: str, record: dict)
         return cursor.fetchone()[0]
 
 
+def _changed_rows(conn, rows: list[dict], source: str, key: str) -> list[dict]:
+    """Compare exact public payloads, including all fields, before issuing remote writes."""
+    if source == "approvals":
+        existing = dict(conn.execute("select external_id, raw from demolition_approval"))
+    else:
+        existing = dict(conn.execute("select external_id, raw from rental_building where source = %s",
+                                     (source,)))
+    counts = collections.Counter(clean(row.get(key)) for row in rows)
+    changed = []
+    seen = []
+    for row in rows:
+        identifier = clean(row.get(key))
+        if identifier and counts[identifier] == 1 and existing.get(identifier) == row:
+            seen.append(identifier)
+        else:
+            changed.append(row)
+    if seen and source != "approvals":
+        conn.execute("update rental_building set last_seen_at = now() "
+                     "where source = %s and external_id = any(%s)", (source, seen))
+    print(f"{source}: {len(seen)} unchanged out of {len(rows)} records", flush=True)
+    return changed
+
+
 def load_rentsafe(conn: psycopg.Connection, rows: list[dict], run_id: int) -> int:
     store = PropertyStore(conn)
-    written = 0
-    for row in rows:
+    changed = _changed_rows(conn, rows, "rentsafe", "RSN")
+    written = len(rows) - len(changed)
+    for row in changed:
         external_id = clean(row.get("RSN")) or "?"
         address = clean(row.get("SITE_ADDRESS"))
         if not address or external_id == "?":
@@ -406,8 +506,9 @@ def load_subsidized(conn: psycopg.Connection, rows: list[dict], run_id: int) -> 
         "Five Bedroom",
         "Six Bedroom",
     )
-    written = 0
-    for row in rows:
+    changed = _changed_rows(conn, rows, "subsidized", "_id")
+    written = len(rows) - len(changed)
+    for row in changed:
         external_id = clean(row.get("_id"))
         number = clean(row.get("Building Street Number"))
         street = clean(row.get("Building Address"))
@@ -468,18 +569,14 @@ def _permit_hash(row: dict) -> str:
 
 def load_permits(conn: psycopg.Connection, rows: list[dict], run_id: int) -> int:
     store = PropertyStore(conn)
+    # The loader treats a conflict on record_hash as an immutable permit.
+    existing = {row[0] for row in conn.execute("select record_hash from permit")}
     written = 0
     for row in rows:
-        address = " ".join(
-            part
-            for part in (
-                clean(row.get("STREET_NUM")),
-                clean(row.get("STREET_NAME")),
-                clean(row.get("STREET_TYPE")),
-                clean(row.get("STREET_DIRECTION")),
-            )
-            if part
-        )
+        if _permit_hash(row) in existing:
+            written += 1
+            continue
+        address = _street_address(row)
         if not address:
             _record_error(conn, run_id, str(row.get("_id")), ValueError("missing address"))
             continue
@@ -527,8 +624,9 @@ def load_rental_demolition_approvals(
     conn: psycopg.Connection, rows: list[dict], run_id: int
 ) -> int:
     store = PropertyStore(conn)
-    written = 0
-    for row in rows:
+    changed = _changed_rows(conn, rows, "approvals", "_id")
+    written = len(rows) - len(changed)
+    for row in changed:
         external_id = clean(row.get("_id"))
         address = clean(row.get("IBMS Address"))
         if not external_id or not address:
