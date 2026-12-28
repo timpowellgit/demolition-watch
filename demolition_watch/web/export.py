@@ -40,7 +40,9 @@ def source_status(
     statuses = ("succeeded", "skipped")
     sql = (
         "select distinct on (source) source, status, finished_at "
-        "from ingestion_run where source = any(%s)"
+        ", (select latest.status from ingestion_run latest where latest.source = r.source "
+        "order by latest.id desc limit 1) as latest_status "
+        "from ingestion_run r where source = any(%s)"
         + (" and status = any(%s)" if allow_stale else "")
         + " order by source, id desc"
     )
@@ -60,7 +62,8 @@ def source_status(
             raise ValueError(f"Cannot publish: {source} is older than {max_age_hours:g} hours")
     return {
         "stale_sources": [key for key, row in rows.items()
-                          if (now - row["finished_at"]).total_seconds() > max_age_hours * 3600],
+                          if row.get("latest_status", row["status"]) not in statuses
+                          or (now - row["finished_at"]).total_seconds() > max_age_hours * 3600],
         "generated_at": now.isoformat(),
         "data_as_of": min(row["finished_at"] for row in rows.values()).isoformat(),
         "sources": {key: row["finished_at"].isoformat() for key, row in rows.items()},

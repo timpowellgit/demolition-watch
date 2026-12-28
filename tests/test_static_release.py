@@ -27,6 +27,14 @@ class FreshnessTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'aic_applications'):
             export.source_status(conn, 36)
 
+    def test_failed_refresh_labels_even_a_recent_fallback(self):
+        checked = datetime.datetime.now(datetime.UTC) - datetime.timedelta(hours=4)
+        conn = self.connection(aic_applications={"source": "aic_applications", "status": "succeeded",
+            "finished_at": checked, "latest_status": "failed"})
+        status = export.source_status(conn, 36, allow_stale=True)
+        self.assertEqual(status["stale_sources"], ["aic_applications"])
+        self.assertEqual(status["sources"]["aic_applications"], checked.isoformat())
+
     def test_stale_reference_data_blocks_publication(self):
         conn = self.connection(rentsafe_buildings={"source": "rentsafe_buildings", "status": "succeeded",
             "finished_at": datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=3)})

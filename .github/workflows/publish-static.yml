@@ -32,7 +32,7 @@ jobs:
   publish:
     if: vars.FREE_RELEASE_ENABLED == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     environment: free-production
     env:
       DATABASE_URL: ''
@@ -70,14 +70,9 @@ jobs:
       - name: Reuse the published salvage snapshot
         run: |
           mkdir -p data
-          if curl -fsS --max-time 60 "$SITE_URL/public/salvage.json" -o data/salvage-public.json \
-             && python -c "import json;d=json.load(open('data/salvage-public.json'));assert d.get('records')"; then
-            echo "snapshot reused from $SITE_URL"
-          else
-            rm -f data/salvage-public.json
-            echo "no published snapshot yet; building one from the permit feeds"
-            timeout 420 python -m demolition_watch salvage-refresh
-          fi
+          curl -fsS --retry 2 --max-time 60 https://demolitionwatch.ca/public/salvage.json -o data/salvage-public.json ||
+            curl -fsS --retry 2 --max-time 60 "$SITE_URL/public/salvage.json" -o data/salvage-public.json
+          python -c 'import json; assert json.load(open("data/salvage-public.json"))["records"]'
       - name: Refresh city applications
         if: inputs.refresh_cities
         run: |
@@ -86,14 +81,6 @@ jobs:
               echo "::warning::Retaining previous applications for $city"
           done
           python -m demolition_watch assess
-      - name: Show non-secret database parameters
-        run: |
-          python - <<'PY'
-          import os, urllib.parse as u
-          p = u.urlsplit(os.environ['APP_DATABASE_URL'])
-          print('host', p.hostname, 'port', p.port, 'db', p.path)
-          print('params', dict(u.parse_qsl(p.query)))
-          PY
       - name: Export public assets
         run: python -m demolition_watch export --since 2023-01-01 --allow-stale-sources
       - name: Publish static assets only
@@ -101,18 +88,4 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: npx --yes wrangler@4.171.0 deploy
       - name: Check the published snapshot
-        run: |
-          python - <<'PY'
-          import json, os, urllib.request
-          from pathlib import Path
-          expected = json.loads(Path('dist/public/status.json').read_text())
-          request = urllib.request.Request(
-              os.environ['SITE_URL'] + '/public/status.json',
-              headers={'User-Agent': 'DemolitionWatch/1.0 (+https://demolitionwatch.ca)'},
-          )
-          with urllib.request.urlopen(request, timeout=30) as response:
-              actual = json.load(response)
-          if actual['generated_at'] != expected['generated_at']:
-              raise SystemExit('The public URL is not serving this build')
-          print('published', actual['generated_at'], 'properties', actual['properties'])
-          PY
+        run: python scripts/check_public_release.py
