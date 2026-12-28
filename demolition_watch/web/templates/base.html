@@ -45,9 +45,12 @@
   <div class="wrap">
     {% if static_release %}
     <div class="release-status" id="release-status" data-as-of="{{ data_as_of }}">
-      <span>City data refreshed <time datetime="{{ data_as_of }}">{{ data_as_of|date }}</time></span>
+      <span>Oldest Toronto dataset checked <time datetime="{{ data_as_of }}">{{ data_as_of|date }}</time></span>
       <span id="freshness-warning" role="status"></span>
     </div>
+    {% for source, checked in delayed_sources.items() %}
+    <p class="small">{{ source }} is delayed. Last checked {{ checked|date }}.</p>
+    {% endfor %}
     {% endif %}
     {% block content %}{% endblock %}
   </div>

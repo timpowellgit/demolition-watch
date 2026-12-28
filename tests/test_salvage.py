@@ -52,9 +52,16 @@ class SalvageTest(unittest.TestCase):
             updated = salvage.refresh(skip_if_current=True)
             self.assertNotEqual(updated["source_version"], initial["source_version"])
             download.side_effect = ValueError("Brampton returned an invalid demolition permit response")
-            with self.assertRaisesRegex(ValueError, "Brampton"):
-                salvage.refresh(skip_if_current=True)
-            self.assertEqual(salvage.snapshot(), updated)
+            degraded = salvage.refresh(skip_if_current=True)
+            self.assertEqual(degraded["failed_cities"], ["Brampton"])
+            self.assertEqual(degraded["city_as_of"]["Brampton"], updated["city_as_of"]["Brampton"])
+            self.assertNotEqual(degraded["city_as_of"]["Toronto"], updated["city_as_of"]["Toronto"])
+            self.assertEqual(degraded["records"], updated["records"])
+            self.assertNotEqual(degraded["source_version"], updated["source_version"])
+            download.side_effect = None
+            self.assertEqual(salvage.refresh()["failed_cities"], [])
+            with patch.object(salvage, "download_permits", side_effect=TimeoutError):
+                self.assertEqual(salvage.refresh()["failed_cities"], ["Toronto"])
 
     def test_arcgis_error_does_not_turn_into_an_empty_city_feed(self):
         with patch.object(salvage.http, "get_json", return_value={"error": {"code": 500}}):

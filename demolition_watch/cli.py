@@ -54,7 +54,7 @@ def command_ingest(args: argparse.Namespace) -> int:
         reuse_unchanged=args.reuse_unchanged,
         force=args.force,
     )
-    failed = [result for result in results if result.status != "succeeded"]
+    failed = [result for result in results if result.status not in ("succeeded", "skipped")]
     return 1 if failed else 0
 
 

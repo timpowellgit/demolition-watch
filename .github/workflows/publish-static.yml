@@ -25,8 +25,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: free-static-release
-  cancel-in-progress: true
+  group: free-public-release
+  cancel-in-progress: false
 
 jobs:
   publish:
@@ -82,7 +82,8 @@ jobs:
         if: inputs.refresh_cities
         run: |
           for city in caledon oakville mississauga kingston brampton; do
-            timeout 300 python -m demolition_watch ingest-city --city "$city"
+            timeout 300 python -m demolition_watch ingest-city --city "$city" ||
+              echo "::warning::Retaining previous applications for $city"
           done
           python -m demolition_watch assess
       - name: Show non-secret database parameters

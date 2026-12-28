@@ -9,6 +9,8 @@ import itertools
 import json
 import math
 import re
+import signal
+from contextlib import contextmanager
 import tempfile
 import urllib.parse
 from pathlib import Path
@@ -640,7 +642,8 @@ def download_brampton_permits(since: dt.date) -> list[dict]:
             "orderByFields": "INDATE DESC",
             "f": "json",
         }
-        payload = http.get_json(f"{BRAMPTON_PERMITS}/query?{urllib.parse.urlencode(params)}")
+        payload = http.get_json(f"{BRAMPTON_PERMITS}/query?{urllib.parse.urlencode(params)}",
+                                attempts=2, timeout=20)
         batch = permit_features(payload, "Brampton")
         if not batch:
             return features
@@ -816,25 +819,47 @@ def permit_features(payload: dict, city: str) -> list[dict]:
     return features
 
 
-def refresh(*, skip_if_current: bool = False) -> dict | None:
-    now = dt.datetime.now(TORONTO)
-    rows = download_permits()
+@contextmanager
+def _deadline(seconds: int):
+    """Bound the whole paginated operation on the Linux release runner."""
+    if not hasattr(signal, "SIGALRM"):
+        yield
+        return
+
+    def expired(*_):
+        raise TimeoutError("permit source exceeded its time budget")
+
+    previous = signal.signal(signal.SIGALRM, expired)
+    signal.alarm(seconds)
+    try:
+        yield
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, previous)
+
+
+def _toronto_records(now: dt.datetime, unavailable: list[str]) -> list[dict]:
+    with _deadline(150):
+        rows = download_permits()
     if not rows:
         raise ValueError("The active demolition feed unexpectedly returned no permits")
-    rows.extend(download_permits(cleared_since=now.date() - dt.timedelta(days=HISTORY_DAYS - 1)))
+    with _deadline(150):
+        rows.extend(download_permits(cleared_since=now.date() - dt.timedelta(days=HISTORY_DAYS - 1)))
     recent = recent_permits(rows, now.date())
-    points = download_points({value for row, _, _ in recent if (value := point_id(row))})
-    try:
-        companion = companion_permits({point_id(row) for row, _, _ in recent
-                                       if point_id(row) and not row.get("_cleared")})
-    except (OSError, RuntimeError, ValueError):
-        print("Companion permits temporarily unavailable; publishing the demolition records")
-        companion = {}
-    try:
-        heritage = heritage_register()
-    except (OSError, RuntimeError, ValueError):
-        print("Heritage Register temporarily unavailable; publishing the demolition records")
-        heritage = {}
+    def optional(name, fetch):
+        try:
+            with _deadline(90):
+                return fetch()
+        except Exception as error:
+            print(f"::warning::{name} unavailable ({type(error).__name__})")
+            unavailable.append(name)
+            return {}
+
+    points = optional("Toronto address points", lambda: download_points(
+        {value for row, _, _ in recent if (value := point_id(row))}))
+    companion = optional("Toronto related permits", lambda: companion_permits(
+        {point_id(row) for row, _, _ in recent if point_id(row) and not row.get("_cleared")}))
+    heritage = optional("Toronto heritage", heritage_register)
     records = []
     addresses_by_permit = {}
     for row, address, date in recent:
@@ -846,15 +871,42 @@ def refresh(*, skip_if_current: bool = False) -> dict | None:
         addresses_by_permit.setdefault(record["number"], set()).add(address)
     for record in records:
         record["same_permit_addresses"] = sorted(addresses_by_permit[record["number"]] - {record["address"]})
+    return records
+
+
+def refresh(*, skip_if_current: bool = False) -> dict | None:
+    now = dt.datetime.now(TORONTO)
     since = now.date() - dt.timedelta(days=HISTORY_DAYS - 1)
-    for download, build_record in (
-        (download_mississauga_permits, mississauga_record),
-        (download_brampton_permits, brampton_record),
-        (download_oakville_permits, oakville_record),
+    previous = snapshot() or {}
+    records = []
+    checked = {}
+    failed = []
+    unavailable = []
+    for city, download, build_record in (
+        ("Toronto", None, None),
+        ("Mississauga", download_mississauga_permits, mississauga_record),
+        ("Brampton", download_brampton_permits, brampton_record),
+        ("Oakville", download_oakville_permits, oakville_record),
     ):
-        for row in download(since):
-            if record := build_record(row):
-                records.append(record)
+        old = [r for r in previous.get("records", []) if r["city"] == city]
+        try:
+            if city == "Toronto":
+                batch = _toronto_records(now, unavailable)
+            else:
+                with _deadline(120):
+                    batch = [record for row in download(since) if (record := build_record(row))]
+            if not batch and (old or city == "Toronto"):
+                raise ValueError("unexpected empty permit response")
+        except Exception as error:
+            print(f"::warning::{city} permits unavailable ({type(error).__name__}), retaining {len(old)} records")
+            failed.append(city)
+            batch = old
+            checked[city] = previous.get("city_as_of", {}).get(city, previous.get("as_of") if old else None)
+        else:
+            checked[city] = now.isoformat()
+        records.extend(batch)
+    if not records:
+        raise ValueError("No usable demolition permit records")
 
     # Hamilton's open permit table was last updated in December 2023, so it
     # contributes nothing to a rolling 12-month window. Its adapter and tests
@@ -863,7 +915,7 @@ def refresh(*, skip_if_current: bool = False) -> dict | None:
     records.sort(key=lambda item: (max(item["activity"], item.get("demolition_awarded", "")),
                                    item["address"], item["city"], item["number"]), reverse=True)
     today = now.date().isoformat()
-    version = hashlib.sha256(json.dumps([today, records], sort_keys=True).encode()).hexdigest()
+    version = hashlib.sha256(json.dumps([today, records, failed, unavailable], sort_keys=True).encode()).hexdigest()
     if skip_if_current:
         try:
             deployed = http.get_json(config.SITE_URL + "/public/status.json", attempts=1, timeout=15)
@@ -871,8 +923,11 @@ def refresh(*, skip_if_current: bool = False) -> dict | None:
             deployed = {}
         if deployed.get("salvage_source_version") == version and not deployed.get("preview"):
             return None
-    snapshot = {
-        "as_of": now.isoformat(),
+    result = {
+        "as_of": max(value for value in checked.values() if value),
+        "city_as_of": checked,
+        "failed_cities": failed,
+        "unavailable_details": unavailable,
         "today": today,
         "source_version": version,
         "permit_source": PERMIT_SOURCE,
@@ -886,9 +941,9 @@ def refresh(*, skip_if_current: bool = False) -> dict | None:
     target = snapshot_path()
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(mode="w", dir=target.parent, encoding="utf-8", delete=False) as file:
-        json.dump(snapshot, file, ensure_ascii=False)
+        json.dump(result, file, ensure_ascii=False)
     Path(file.name).replace(target)
-    return snapshot
+    return result
 
 
 def snapshot() -> dict | None:

@@ -136,7 +136,6 @@ def _remember_version(conn: psycopg.Connection, source: str, version: str | None
             "on conflict (source) do update set version = excluded.version, checked_at = now()",
             (source, version),
         )
-    conn.commit()
 
 
 def run_source(conn: psycopg.Connection, source: str, *, refresh: bool,
@@ -146,11 +145,13 @@ def run_source(conn: psycopg.Connection, source: str, *, refresh: bool,
     try:
         snapshot = fetch.acquire(source, refresh, version)
         rows = fetch.read_snapshot(snapshot)
+        if not rows:
+            raise ValueError(f"Unexpected empty feed: {source}")
         snapshot_id = _record_snapshot(conn, snapshot)
         fingerprint = loader_fingerprint()
         reused = reuse_unchanged and reusable_import(conn, source, snapshot_id, fingerprint)
         written = 0 if reused else loaders.LOADERS[source](conn, rows, run_id)
-        conn.commit()
+        # Commit data, version and success marker together in _finish_run.
         _remember_version(conn, source, version)
         _finish_run(
             conn,

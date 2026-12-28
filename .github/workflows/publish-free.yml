@@ -2,6 +2,11 @@ name: Refresh and publish free public site
 
 on:
   workflow_dispatch:
+    inputs:
+      permits_only:
+        type: boolean
+        default: false
+        description: Refresh only municipal demolition permits
   schedule:
     - cron: '23 5 * * *'
     - cron: '17 */4 * * *'
@@ -34,19 +39,25 @@ jobs:
         with:
           python-version: '3.13'
       - run: pip install -r requirements.txt
-      - name: Check for updated demolition permits
+      - name: Refresh permits with the last published snapshot as fallback
         id: salvage
         env:
-          PERMITS_ONLY: ${{ github.event.schedule == '17 */4 * * *' }}
+          PERMITS_ONLY: ${{ inputs.permits_only || github.event.schedule == '17 */4 * * *' }}
         run: |
+          mkdir -p data
+          curl -fsS --retry 2 --max-time 60 "$SITE_URL/public/salvage.json" -o data/salvage-public.json ||
+            curl -fsS --retry 2 --max-time 60 https://demolitionwatch.ca/public/salvage.json -o data/salvage-public.json
+          python -c 'import json; assert json.load(open("data/salvage-public.json"))["records"]'
           if [[ "$PERMITS_ONLY" == "true" ]]; then
-            timeout 600 python -m demolition_watch salvage-refresh --skip-if-current
+            cp data/salvage-public.json data/previous.json
+            python -m demolition_watch salvage-refresh --skip-if-current
+            if cmp -s data/previous.json data/salvage-public.json; then
+              exit 0
+            fi
           else
-            timeout 600 python -m demolition_watch salvage-refresh
+            python -m demolition_watch salvage-refresh
           fi
-          if [[ -s data/salvage-public.json ]]; then
-            echo "publish=true" >> "$GITHUB_OUTPUT"
-          fi
+          echo "publish=true" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         if: steps.salvage.outputs.publish == 'true'
         with:
@@ -72,14 +83,14 @@ jobs:
               raise SystemExit('SITE_URL must be the final HTTPS origin')
           PY
       - name: Refresh all public sources
-        if: steps.salvage.outputs.publish == 'true' && github.event.schedule != '17 */4 * * *'
-        run: timeout 900 python -m demolition_watch ingest --refresh --reuse-unchanged
+        if: steps.salvage.outputs.publish == 'true' && !inputs.permits_only && github.event.schedule != '17 */4 * * *'
+        run: python -m demolition_watch.ingest.scheduled
       - name: Assess automatically
-        if: steps.salvage.outputs.publish == 'true' && github.event.schedule != '17 */4 * * *'
+        if: steps.salvage.outputs.publish == 'true' && !inputs.permits_only && github.event.schedule != '17 */4 * * *'
         run: python -m demolition_watch assess
       - name: Export public assets and enforce free limits
         if: steps.salvage.outputs.publish == 'true'
-        run: python -m demolition_watch export --since 2023-01-01
+        run: python -m demolition_watch export --since 2023-01-01 --allow-stale-sources
       - name: Publish static assets only
         if: steps.salvage.outputs.publish == 'true'
         env:
@@ -92,7 +103,7 @@ jobs:
           import json, os, time, urllib.request, urllib.error
           from pathlib import Path
           expected = json.loads(Path('dist/public/status.json').read_text())
-          request = urllib.request.Request(os.environ['SITE_URL'] + '/public/status.json', headers={
+          request = urllib.request.Request('https://demolitionwatch.ca/public/status.json', headers={
               'User-Agent': 'DemolitionWatchDeployment/1.0 (+https://github.com/timpowellgit/demolition-watch)',
               'Cache-Control': 'no-cache',
           })

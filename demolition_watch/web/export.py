@@ -59,6 +59,8 @@ def source_status(
         if not allow_stale and (now - row["finished_at"]).total_seconds() > max_age_hours * 3600:
             raise ValueError(f"Cannot publish: {source} is older than {max_age_hours:g} hours")
     return {
+        "stale_sources": [key for key, row in rows.items()
+                          if (now - row["finished_at"]).total_seconds() > max_age_hours * 3600],
         "generated_at": now.isoformat(),
         "data_as_of": min(row["finished_at"] for row in rows.values()).isoformat(),
         "sources": {key: row["finished_at"].isoformat() for key, row in rows.items()},
@@ -152,6 +154,8 @@ def export_site(
         env.globals.update(
             static_release=True, email_enabled=False, site_url=config.SITE_URL,
             data_as_of=status["data_as_of"],
+            delayed_sources={catalog.DATASETS[key].title: status["sources"][key]
+                             for key in status.get("stale_sources", [])},
             url_for=lambda name, path: f"/static/{path.lstrip('/')}",
         )
 
@@ -176,6 +180,9 @@ def export_site(
             write("public/salvage.json", _json(salvage_snapshot))
         write("salvage-feed.xml", salvage.issued_feed(salvage_snapshot, config.SITE_URL))
         if salvage_snapshot:
+            status["permit_sources"] = salvage_snapshot.get("city_as_of", {})
+            status["failed_permit_cities"] = salvage_snapshot.get("failed_cities", [])
+            status["unavailable_details"] = salvage_snapshot.get("unavailable_details", [])
             status["salvage_as_of"] = salvage_snapshot["as_of"]
             status["salvage_source_version"] = salvage_snapshot["source_version"]
         render("about.html", "about.html", contact=config.CONTACT or "the repository issue tracker")

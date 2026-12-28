@@ -17,7 +17,13 @@
 
 {% if snapshot %}
 <div id="salvage-tracker" data-today="{{ snapshot.today }}" data-as-of="{{ snapshot.as_of }}">
-  <p class="salvage-source small">Permit data fetched <time datetime="{{ snapshot.as_of }}">{{ snapshot.as_of|date }}</time>.
+  {% for city in snapshot.failed_cities %}
+  <p role="status">{{ city }} permits are delayed. {% if snapshot.city_as_of[city] %}Showing records from {{ snapshot.city_as_of[city]|date }}.{% else %}No records available.{% endif %}</p>
+  {% endfor %}
+  {% for detail in snapshot.unavailable_details %}
+  <p role="status">{{ detail }} information is temporarily unavailable.</p>
+  {% endfor %}
+  <p class="salvage-source small">Latest permit update <time datetime="{{ snapshot.as_of }}">{{ snapshot.as_of|date }}</time>.
     We check for updates every four hours. <a href="{{ snapshot.permit_source }}">Toronto Open Data</a> ·
     <a href="/salvage-feed.xml">Follow newly issued permits (RSS)</a> ·
     <a href="#find-contact">Find a contractor contact</a><span id="salvage-stale" role="status"></span>

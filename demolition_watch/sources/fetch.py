@@ -58,7 +58,9 @@ def _aic_rows() -> list[dict]:
             }
         )
         payload = http.get_json(f"{catalog.AIC_LAYER}?{query}")
-        batch = [feature["attributes"] for feature in payload.get("features", [])]
+        if "error" in payload or "features" not in payload:
+            raise ValueError("AIC returned an invalid application page")
+        batch = [feature["attributes"] for feature in payload["features"]]
         rows.extend(batch)
         _log(f"aic {len(rows)} rows (page {len(rows) // page})")
         if len(batch) < page:
