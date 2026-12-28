@@ -58,7 +58,7 @@ jobs:
             python -m demolition_watch salvage-refresh
           fi
           echo "publish=true" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: steps.salvage.outputs.publish == 'true'
         with:
           node-version: '22'
