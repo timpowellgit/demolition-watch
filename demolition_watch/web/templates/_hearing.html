@@ -1,0 +1,10 @@
+<article class="hearing" data-file="{{ row.file }}" data-addresses="{{ (row.addresses or [row.address])|join('|') }}">
+  <time class="dateline" datetime="{{ row.date }}">{{ (row.date|date).split()[1][:3] }} {{ (row.date|date).split()[0] }}<small>{{ row.time }}</small></time>
+  <div>
+    {% if row.amendment %}<p class="kind">Change to existing approval</p>{% endif %}
+    <h3><a href="{{ row.url }}">{{ row.address }}</a></h3>
+    {% if request.url.path != '/' %}<p><time datetime="{{ row.date }}">{{ row.date|date }}</time> · {{ row.time or 'Confirm time' }}</p>{% endif %}
+    {% if row.deadline %}<p class="cutoff" data-deadline="{{ row.deadline }}">Register to speak by {{ row.deadline|date }} at {{ row.deadline[11:16] }}</p>{% endif %}
+    {% if request.url.path == '/meetings' %}<p class="mono">{{ row.file }}</p><a href="{{ row.url }}">City notice and participation details ↗</a>{% endif %}
+  </div>
+</article>

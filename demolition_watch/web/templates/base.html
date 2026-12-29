@@ -6,7 +6,7 @@
   <title>{% block title %}Demolition Watch — Toronto rental demolition tracker{% endblock %}</title>
   <meta name="description" content="{% block description %}Independent tracking of Toronto development applications at rental addresses. Applications, evidence and the City's approved rental demolitions, with sources.{% endblock %}">
   {% block canonical %}{% endblock %}
-  <link rel="icon" href="{{ url_for('static', path='favicon.svg') }}" type="image/svg+xml">
+  <link rel="icon" href="{{ url_for('static', path='favicon.svg') }}?v=atlas1" type="image/svg+xml">
   <link rel="apple-touch-icon" href="{{ url_for('static', path='apple-touch-icon.png') }}">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Demolition Watch">
@@ -20,7 +20,7 @@
   <meta name="twitter:title" content="{{ self.title() }}">
   <meta name="twitter:description" content="{{ self.description() }}">
   <meta name="twitter:image" content="{{ site_url }}/static/og-image.png">
-  <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}?v=atlas1">
   {% block head_extra %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
@@ -29,14 +29,15 @@
 <header class="site">
   <div class="wrap">
     <a class="brand" href="/" {% if request.url.path == '/' %}aria-current="page"{% endif %}>
-      <span class="brand-mark" aria-hidden="true"><i></i></span>Demolition Watch
+      <span>Demolition <i>Watch</i></span>
     </a>
     <nav class="site" aria-label="Main">
-      <a href="/search" {% if request.url.path == '/search' %}aria-current="page"{% endif %}>Address search</a>
-      <a href="/map" {% if request.url.path == '/map' %}aria-current="page"{% endif %}>Map</a>
-      <a href="/data" {% if request.url.path == '/data' %}aria-current="page"{% endif %}>Approvals</a>
-      <a href="/salvage" {% if request.url.path == '/salvage' %}aria-current="page"{% endif %}>Brick salvage</a>
-      <a href="/about" {% if request.url.path == '/about' %}aria-current="page"{% endif %}>Methodology</a>
+      <a href="/search" {% if request.url.path == '/search' %}aria-current="page"{% endif %}><span class="wide-nav">Address search</span><span class="short-nav">Search</span></a>
+      <a href="/map" {% if request.url.path == '/map' %}aria-current="page"{% endif %}><span class="wide-nav">City map</span><span class="short-nav">Map</span></a>
+      <a href="/data" {% if request.url.path == '/data' %}aria-current="page"{% endif %}><span class="wide-nav">Council decisions</span><span class="short-nav">Decisions</span></a>
+      {% if static_release %}<a href="/meetings" {% if request.url.path == '/meetings' %}aria-current="page"{% endif %}>Hearings</a>{% endif %}
+
+      <a href="/about" {% if request.url.path == '/about' %}aria-current="page"{% endif %}>About</a>
     </nav>
   </div>
 </header>
@@ -44,6 +45,7 @@
 <main id="main">
   <div class="wrap">
     {% if static_release %}
+    {% block freshness %}
     <div class="release-status" id="release-status" data-as-of="{{ data_as_of }}">
       <span>Oldest Toronto dataset checked <time datetime="{{ data_as_of }}">{{ data_as_of|date }}</time></span>
       <span id="freshness-warning" role="status"></span>
@@ -51,6 +53,7 @@
     {% for source, checked in delayed_sources.items() %}
     <p class="small">{{ source }} is delayed. Last checked {{ checked|date }}.</p>
     {% endfor %}
+    {% endblock %}
     {% endif %}
     {% block content %}{% endblock %}
   </div>
@@ -66,12 +69,12 @@
       <a href="https://open.toronto.ca/open-data-licence/" rel="license">Open Government Licence – Toronto</a>.
       Application data from the City's Application Information Centre and open data portal.
       Maps use OpenStreetMap data and OpenFreeMap tiles.</p>
-    <p class="small">Version {{ version }} · <a href="/about#privacy">Privacy</a> ·
+    <p class="small">Version {{ version }} · <a href="/salvage">Brick salvage</a> · <a href="/about#privacy">Privacy</a> ·
       <a href="/about#corrections">Corrections</a> · <a href="/feed.xml">RSS</a> ·
       <a href="{{ '/public/status.json' if static_release else '/healthz' }}">status</a></p>
   </div>
 </footer>
-{% if static_release %}<script src="/static/public-data.js"></script>{% endif %}
+{% if static_release %}<script src="/static/public-data.js?v=atlas1"></script>{% endif %}
 {% block body_extra %}{% endblock %}
 </body>
 </html>

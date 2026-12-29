@@ -6,15 +6,30 @@
   const query = new URLSearchParams(window.location.search).get("q") || "";
   input.value = query;
   if (!query.trim()) return;
+  // Render Clerk notices independently, even if the property index fails to load.
+  const hearings = document.getElementById("matching-hearings");
+  for (const el of hearings.querySelectorAll(".hearing")) {
+    el.hidden = !window.DW_PUBLIC.hearingMatch(query, el.dataset.addresses.split("|"), el.dataset.file);
+    if (!el.hidden) hearings.hidden = false;
+  }
   status.textContent = "Searching published addresses…";
   try {
     const response = await fetch("/public/search.json");
     if (!response.ok) throw new Error("Search index unavailable");
-    const results = window.DW_PUBLIC.search(await response.json(), query);
-    status.textContent = `${results.length} matching ${results.length === 1 ? "address" : "addresses"}. ` +
+    let decisions = [];
+    let warning = "";
+    try {
+      const register = await fetch("/public/decisions.json");
+      if (!register.ok) throw new Error("Register unavailable");
+      decisions = await register.json();
+    } catch {
+      warning = "Council decisions could not load. Showing property results only. ";
+    }
+    const results = window.DW_PUBLIC.search(await response.json(), query, decisions);
+    status.textContent = warning + (hearings.hidden ? "" : "Property and decision records below. ") + `${results.length} matching ${results.length === 1 ? "record" : "records"}. ` +
       (results.length > 100 ? "Showing the first 100. " : "") +
       (results.length ? "" : "Try a street name. No match does not establish that a property is unaffected.");
-    const labels = { 1: "Application detected", 2: "Possible displacement · Unverified", 3: "Documented record" };
+    const labels = { 0: "Address on file", 1: "Application detected", 2: "Possible displacement · Unverified", 3: "Documented record" };
     for (const row of results.slice(0, 100)) {
       const item = document.createElement("li");
       const details = document.createElement("div");
@@ -25,11 +40,23 @@
       const info = document.createElement("p");
       info.className = "record-meta";
       const count = row.applications.length;
-      info.textContent = [row.ward_name, `${count} ${count === 1 ? "application" : "applications"}`]
+      info.textContent = row.decision
+        ? [row.decision.check?.allowed ? "Address scope disputed. Check the decision before linking this building." : "",
+           row.decision.check?.conflict ? "Source discrepancy. Check the source." : "",
+           row.projectOnly ? "Project address match only. Check the rental addresses above." : "",
+           row.decision.rh_file_number, row.decision.approval_date, row.decision.approval_type].filter(Boolean).join(" · ")
+        : [row.ward_name, `${count} ${count === 1 ? "application" : "applications"}`]
         .filter(Boolean).join(" · ");
+      if (!row.decision && count) {
+        const statuses = [...new Set(row.applications.map(app => app.status).filter(Boolean))];
+        if (statuses.length) info.textContent += " · " + statuses.join(", ");
+      }
       const evidence = document.createElement("span");
       evidence.className = `badge l${row.level}`;
-      evidence.textContent = labels[row.level];
+      const archived = count && row.applications.every(app =>
+        ["Closed", "Inactive", "Withdrawn", "Refused", "Appeal Dismissed"].includes(app.status));
+      evidence.textContent = row.decision ? "Council decision" :
+        (archived && row.level < 3 ? "Historical · " : "") + labels[row.level];
       details.append(link, info);
       item.append(details, evidence);
       list.append(item);

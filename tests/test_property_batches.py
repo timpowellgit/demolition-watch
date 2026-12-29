@@ -33,7 +33,7 @@ class PropertyBatchTest(unittest.TestCase):
                 ('demolition_approval',40,2), ('rental_building',50,1), ('rental_building',51,3),
                 ('application',31,4)
         """)
-        cls.conn.execute("insert into demolition_approval (id) values (40)")
+        cls.conn.execute("insert into demolition_approval (id,approval_type,rental_address) values (40,'Demolition','2 TEST ST')")
         cls.conn.execute("insert into rental_building (id,source,units) values (50,'rentsafe',12),(51,'rentsafe',8)")
         cls.conn.execute("insert into application_event (id,application_id,event_type,detected_at) select n,10,'status_changed','2026-01-01'::timestamptz + n * interval '1 minute' from generate_series(1,26) n")
         cls.conn.execute("insert into application_event (id,application_id,event_type,detected_at) values (27,20,'status_changed','2026-01-02'),(28,30,'description_changed','2026-01-03'),(29,10,'application_first_seen','2026-01-04')")

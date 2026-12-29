@@ -1,0 +1,19 @@
+{% if approval.check and approval.check.conflict %}
+<p><strong>Check this file.</strong> The source records contain conflicting counts or file numbers. Figures here come from the register.</p>
+{% endif %}
+{% if approval.check and approval.check.allowed is not none %}
+<p class="small">The project and rental addresses may differ. We withheld uncertain building matches pending review.</p>
+{% endif %}
+{% if approval.check_bands %}
+<p class="small"><strong>Check affordability.</strong> Some bands are missing or do not add up to the reported total.</p>
+{% endif %}
+<p class="small">Rental demolition permit —
+  {{ approval.demolition_permit_issued|date or 'date unavailable' }}
+  {% if approval.second_demolition_permit_issued %} · Second permit {{ approval.second_demolition_permit_issued|date }}{% endif %}
+  {% if approval.units_subject_to_permit is not none %} · Homes subject to permit(s) {{ approval.units_subject_to_permit|number }}{% endif %}
+</p>
+<p class="small">
+  {% if approval.staff_report_url %}<a href="{{ approval.staff_report_url }}" rel="external nofollow">Council record or staff report</a> · {% endif %}
+  {% if approval.amending_staff_report_url %}<a href="{{ approval.amending_staff_report_url }}" rel="external nofollow">Amendment</a> · {% endif %}
+  <a href="https://open.toronto.ca/dataset/demolition-and-replacement-of-rental-housing-units/">City register</a>
+</p>

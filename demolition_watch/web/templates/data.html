@@ -17,12 +17,18 @@
 </div>
 
 <div class="stats">
-  <div class="stat"><strong>{{ dashboard.totals.projects|number }}</strong><span>approved projects</span></div>
+  <div class="stat"><strong>{{ dashboard.totals.projects|number }}</strong><span>distinct demolition files</span></div>
   <div class="stat"><strong>{{ dashboard.totals.demolished|number }}</strong><span>rental homes approved for demolition</span></div>
   <div class="stat"><strong>{{ dashboard.totals.replaced|number }}</strong><span>rental homes approved for replacement</span></div>
-  <div class="stat"><strong>{{ dashboard.totals.demolished_affordable|number }}</strong><span>demolished units in the affordable band</span></div>
+  <div class="stat"><strong>{{ dashboard.totals.demolished_affordable|number }}</strong><span>affordable-band homes approved for demolition</span></div>
 </div>
 
+<p>Totals use the latest demolition decision for each rental housing (RH) file.
+  Earlier decisions, severances and conversions appear separately in the
+  <a href="#decisions">decision list</a>. Identical duplicate rows count once.
+  A file can cover multiple buildings. Do not add its totals across addresses.</p>
+{% if dashboard.records %}<p class="small">Latest decision in the register
+  {{ dashboard.records[0].approval_date|date }}. A recent data check can still miss newer decisions.</p>{% endif %}
 <h2>By approval year</h2>
 {% if dashboard.years %}
 {% set maximum = [dashboard.years|map(attribute='demolished')|max, dashboard.years|map(attribute='replaced')|max, 1]|max %}
@@ -45,7 +51,7 @@
 <div class="table-wrap card">
   <table>
     <thead>
-      <tr><th>Year</th><th class="num">Projects</th><th class="num">Approved for demolition</th>
+      <tr><th>Year</th><th class="num">Files</th><th class="num">Approved for demolition</th>
         <th class="num">of which affordable</th><th class="num">Approved for replacement</th></tr>
     </thead>
     <tbody>
@@ -72,9 +78,13 @@
 </div>
 
 <h2>Affordability bands</h2>
+{% if dashboard.totals.check_bands %}
+<p>{{ dashboard.totals.check_bands }} counted files have missing or inconsistent bands.
+  The table sums reported values only. Check the individual Council records before drawing conclusions.</p>
+{% endif %}
 <div class="table-wrap card">
   <table>
-    <thead><tr><th>Band</th><th class="num">Units demolished</th><th class="num">Units replaced</th></tr></thead>
+    <thead><tr><th>Band</th><th class="num">Approved for demolition</th><th class="num">Approved for replacement</th></tr></thead>
     <tbody>
       <tr><td>Affordable</td><td class="num">{{ dashboard.totals.demolished_affordable|number }}</td><td class="num">{{ dashboard.totals.replaced_affordable|number }}</td></tr>
       <tr><td>Mid-range</td><td class="num">{{ dashboard.totals.demolished_mid|number }}</td><td class="num">{{ dashboard.totals.replaced_mid|number }}</td></tr>
@@ -89,7 +99,7 @@
 <h2>Wards with the most rental units approved for demolition</h2>
 <div class="table-wrap card">
   <table>
-    <thead><tr><th>Ward</th><th class="num">Projects</th><th class="num">Units demolished</th><th class="num">Units replaced</th></tr></thead>
+    <thead><tr><th>Ward</th><th class="num">Files</th><th class="num">Approved for demolition</th><th class="num">Approved for replacement</th></tr></thead>
     <tbody>
       {% for row in dashboard.wards %}
       <tr>
@@ -108,6 +118,27 @@
   <li>Approval is not construction. Units approved for demolition may still be standing.</li>
   <li>Replacement is not delivery. The register records what Council required, not what exists.</li>
   <li>Six-unit threshold: conversions and demolitions below six units are not in this dataset.</li>
-  <li>Addresses link to property pages where the individual approvals and source documents are listed.</li>
+
 </ul>
+
+<h2 id="decisions">Council decisions by address</h2>
+<p>Use <a href="/search">address or file search</a> or find a street on this page.
+  The City may list a different project address. Check the rental addresses and the Council record.
+  {% if static_release %}<a href="/public/decisions.json" download>Download decisions (JSON)</a>.{% endif %}</p>
+{% if static_release %}<p><a href="/meetings">Toronto public meetings and planning consultations</a></p>{% endif %}
+<p>Permit issuance does not establish construction, displacement or a tenant’s return.
+  A missing date means the register has no usable date here. Counts cover the full decision.</p>
+{% for approval in dashboard.records %}
+<article class="card" id="{{ approval.anchor }}">
+  <h3><a href="#{{ approval.anchor }}">{{ approval.rental_address or 'Rental address unavailable' }}</a></h3>
+  <p class="small">{{ approval.approval_type }} · {{ approval.approval_date|date }} · Ward {{ approval.ward or 'unknown' }} · {{ approval.rh_file_number }}</p>
+  {% if approval.ibms_address != approval.rental_address %}<p class="small">City project address — {{ approval.ibms_address }}</p>{% endif %}
+  {% if not approval.counted %}<p class="small">Excluded from totals above. Earlier decision or other application type.</p>{% endif %}
+  {% if approval.approval_type and approval.approval_type.lower().startswith('demolition') %}
+  <p>Approved for demolition <strong>{{ approval.units_demolished|number }}</strong> ({{ approval.units_demolished_affordable|number }} affordable band) ·
+    Replacement commitment <strong>{{ approval.units_replaced|number }}</strong> ({{ approval.units_replaced_affordable|number }} affordable band)</p>
+  {% endif %}
+  {% include "_permit.html" %}
+</article>
+{% endfor %}
 {% endblock %}

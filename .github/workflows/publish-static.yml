@@ -82,7 +82,9 @@ jobs:
           done
           python -m demolition_watch assess
       - name: Export public assets
-        run: python -m demolition_watch export --since 2023-01-01 --allow-stale-sources
+        run: |
+          python -m demolition_watch.tracking
+          python -m demolition_watch export --since 2023-01-01 --allow-stale-sources
       - name: Publish static assets only
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}

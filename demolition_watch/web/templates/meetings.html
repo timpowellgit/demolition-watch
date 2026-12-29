@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Toronto housing meetings · Demolition Watch{% endblock %}
+{% block content %}
+<p class="eyebrow">Toronto · Public participation</p>
+<h1>Upcoming meetings</h1>
+<p>As of {{ today|date }} · Toronto time · <a href="/public/meetings.json" download>Download dates</a></p>
+<p>Check the City notice for changes, speaker registration and submission deadlines. This list is incomplete. Dates are meeting times, not filing deadlines.</p>
+{% for kind in ['Rental demolition public meeting','Planning consultation'] %}
+<h2>{{ "Rental demolition hearings" if loop.first else "Planning consultations" }}</h2>
+{% if loop.first %}
+<p>Register to speak before the listed deadline. Written comments may have a different deadline. Dates extracted from the <a href="https://secure.toronto.ca/nm/opendata.do">City Clerk’s notices</a>. Check each original before acting.
+{% if sources.clerk %}Last checked {{ sources.clerk.observed[:10] }}.{% endif %} Speaking or writing to Council can create a public record. A hearing does not establish approval.</p>
+{% else %}
+<p>General planning applications. Inclusion does not establish rental loss. Search the application number in the
+<a href="https://www.toronto.ca/city-government/planning-development/application-information-centre/">City application centre</a>.</p>
+{% endif %}
+<div class="hearing-list">
+{% for row in meetings if row.kind == kind %}
+{% if row.kind == 'Rental demolition public meeting' %}
+{% include "_hearing.html" %}
+{% else %}
+<article class="card">
+  <h3>{{ row.address }}</h3>
+  <p><strong><time datetime="{{ row.date }}">{{ row.date }}</time> · {{ row.time or 'Confirm time' }}</strong></p>
+  {% if row.amendment %}<p><strong>Change to an existing approval</strong></p>{% endif %}
+  {% if row.deadline %}<p>Register to speak by <strong>{{ row.deadline|replace('T', ' at ') }}</strong> Toronto time. Written comments may have a different deadline.</p>{% endif %}
+  <p>{{ row.file }} · <a href="{{ row.url }}">{{ 'City notice and participation details' if row.kind == 'Rental demolition public meeting' else 'Planning data' }}</a> · checked {{ row.observed }}</p>
+</article>
+{% endif %}
+{% else %}<p>No dates on file for this category.</p>{% endfor %}
+</div>
+{% endfor %}
+{% endblock %}

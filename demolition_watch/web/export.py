@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 
 import psycopg
 
-from demolition_watch import config, salvage
+from demolition_watch import config, register, salvage, tracking
 from demolition_watch.notify import service as notify_service
 from demolition_watch.sources import catalog
 from demolition_watch.web import queries
@@ -75,8 +75,10 @@ def public_index(conn: psycopg.Connection, since: str | None = None) -> list[dic
     with conn.cursor() as cursor:
         cursor.execute(
             """
-            select p.id, p.display_address, p.ward_name, p.latitude, p.longitude,
-                   bool_or(pl.entity_type = 'demolition_approval') as approved,
+            select p.id, p.display_address, p.ward_name, p.latitude, p.longitude, p.municipality,
+                   array_agg(distinct da.rental_address) filter
+                       (where trim(da.approval_type) ilike 'Demolition%%'
+                   ) as approval_addresses,
                    coalesce(jsonb_agg(distinct jsonb_build_object(
                        'number', a.application_number, 'level', coalesce(ca.evidence_level, 1),
                        'year', extract(year from a.submitted_at)::int,
@@ -85,6 +87,7 @@ def public_index(conn: psycopg.Connection, since: str | None = None) -> list[dic
             from property p
             join property_link pl on pl.property_id = p.id
                 and pl.entity_type in ('application', 'demolition_approval', 'rental_building')
+            left join demolition_approval da on pl.entity_type = 'demolition_approval' and da.id = pl.entity_id
             left join application a on pl.entity_type = 'application' and a.id = pl.entity_id
             left join candidate_assessment ca on ca.application_id = a.id and ca.is_current
             group by p.id
@@ -95,6 +98,11 @@ def public_index(conn: psycopg.Connection, since: str | None = None) -> list[dic
                     or p.municipality <> 'toronto'
                     or max(a.submitted_at) is null
                     or max(a.submitted_at) >= %(since)s::date
+                    or bool_or(ca.evidence_level = 3)
+                    or bool_or(a.application_code in ('OZ','SA') and
+                               (ca.evidence_level = 2 or a.status in
+                               ('Under Review','Application Received','Appeal Received','OMB Appeal','Circulated',
+                                'OMB Approved','Council Approved','NOAC Issued','OMB Partially Approved')))
                     or bool_or(pl.entity_type = 'demolition_approval'))
             order by p.id
             """,
@@ -103,6 +111,8 @@ def public_index(conn: psycopg.Connection, since: str | None = None) -> list[dic
         rows = cursor.fetchall()
     conn.rollback()
     for row in rows:
+        row["approved"] = any(register.matches(row["display_address"], {"rental_address": address})
+                              for address in row.pop("approval_addresses") or ())
         row["url"] = f"/property/{row['id']}/{slugify(row['display_address'])}"
         row["level"] = 3 if row["approved"] else max(
             (app["level"] for app in row["applications"]), default=0
@@ -144,6 +154,8 @@ def export_site(
         conn.execute("set default_transaction_read_only = on")
         conn.commit()
         status = source_status(conn, max_age_hours, allow_stale)
+        context = tracking.context()
+        status["context_sources"] = context["sources"]
         rows = public_index(conn, since)
         if limit is not None:
             rows = rows[:limit]
@@ -155,6 +167,7 @@ def export_site(
         env = templates.env.overlay()
         env.globals = dict(templates.env.globals)
         env.globals.update(
+            pipeline=context["pipeline"], pipeline_source=context["sources"].get("pipeline"),
             static_release=True, email_enabled=False, site_url=config.SITE_URL,
             data_as_of=status["data_as_of"],
             delayed_sources={catalog.DATASETS[key].title: status["sources"][key]
@@ -171,10 +184,34 @@ def export_site(
             request = SimpleNamespace(url=SimpleNamespace(path="/" if path == "index.html" else "/" + path.removesuffix(".html")))
             write(path, env.get_template(template).render(request=request, **context))
 
-        render("index.html", "index.html", stats=queries.overview(conn), candidates=queries.recent_candidates(conn))
-        render("search.html", "search.html", query="", results=[])
-        render("map.html", "map.html", years=queries.years_with_data(conn))
-        render("data.html", "data.html", dashboard=queries.dashboard(conn))
+        today = datetime.datetime.now(tracking.TORONTO).date()
+        upcoming = tracking.calendar(context, today)
+        render("index.html", "index.html", stats=queries.overview(conn),
+               candidates=queries.recent_candidates(conn), meetings=upcoming)
+        render("search.html", "search.html", query="", results=[], meetings=upcoming)
+        render("map.html", "map.html", years=queries.years_with_data(conn), meetings=upcoming)
+        hearing_by_address = {}
+        for item in upcoming:
+            addresses = {key for label in item.get("addresses", []) for key in register.explicit_addresses(label)}
+            for key in addresses:
+                hearing_by_address.setdefault(key, []).append(item)
+        render("meetings.html", "meetings.html", meetings=upcoming, today=today,
+               sources=context["sources"])
+        write("public/meetings.json", _json(upcoming))
+        dashboard = queries.dashboard(conn)
+        render("data.html", "data.html", dashboard=dashboard)
+        fields = ("external_id", "ibms_address", "rental_address", "rh_file_number", "ward",
+                  "check", "approval_type", "approval_date", "units_demolished", "units_replaced",
+                  "units_demolished_affordable", "units_replaced_affordable", "demolition_permit_issued",
+                  "second_demolition_permit_issued", "units_subject_to_permit", "staff_report_url",
+                  "amending_staff_report_url", "counted", "anchor", "check_bands",
+                  "units_demolished_mid_range", "units_demolished_high_end",
+                  "units_replaced_mid_range", "units_replaced_high_end")
+        records = [{field: row.get(field) for field in fields} for row in dashboard.get("records", [])]
+        for record in records:
+            record["project_addresses"] = sorted(register.explicit_addresses(record["ibms_address"]))
+            record["addresses"] = sorted(register.explicit_addresses(record["rental_address"]))
+        write("public/decisions.json", _json(records))
         salvage_snapshot = add_public_context(conn, salvage.snapshot())
         render("salvage.html", "salvage.html", snapshot=salvage_snapshot)
         if salvage_snapshot:
@@ -195,12 +232,19 @@ def export_site(
             batch = rows[start:start + 500]
             details = queries.property_details(conn, [row['id'] for row in batch])
             for row in batch:
-                render(row["url"].lstrip("/") + ".html", "property.html", detail=details[row['id']],
+                addresses = register.explicit_addresses(row["display_address"])
+                hearings = (hearing_by_address.get(next(iter(addresses)), [])
+                            if len(addresses) == 1 and row.get("municipality") == "toronto" else [])
+                render(row["url"].lstrip("/") + ".html", "property.html", detail=details[row['id']], hearings=hearings,
                        canonical_url=config.SITE_URL + row["url"], subscribed=None)
                 sitemap.append(f"<url><loc>{html.escape(config.SITE_URL + row['url'])}</loc></url>")
             print(f"exported {start + len(batch)} property pages", flush=True)
 
         search = [{key: row[key] for key in ("display_address", "ward_name", "url", "level", "applications")} for row in rows]
+        for item in search:
+            addresses = register.explicit_addresses(item["display_address"])
+            if len(addresses) > 1:
+                item["aliases"] = sorted(addresses)
         write("public/search.json", _json(search))
         features = []
         for row in rows:

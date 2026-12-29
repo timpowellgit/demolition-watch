@@ -9,12 +9,13 @@
   <h1>{{ detail.property.display_address }}</h1>
   <p>
     {% if detail.level == 0 %}
-    <span class="badge neutral">Rental building on record</span>
+    <span class="badge neutral">{{ "Rental building on record" if detail.buildings else "Address on file" }}</span>
     {% else %}
-    <span class="badge l{{ detail.level }}">{{ level_name(detail.level) }}</span>
+    <span class="badge l{{ detail.level }}">{{ 'Documented record' if detail.approvals else level_name(detail.level) }}</span>
     {% endif %}
     {% if detail.approvals %}<strong class="small">Council approval on record</strong>{% endif %}
     {% if detail.level == 2 %}<strong class="small">Unverified automatic flag</strong>{% endif %}
+    {% if detail.archived %}<strong>Historical record · All linked planning files are closed, inactive, withdrawn, refused or dismissed.</strong>{% endif %}
   </p>
 </header>
 
@@ -24,14 +25,24 @@
     to move. If you are a tenant here, get advice before acting on anything on this page.</p>
 </div>
 
+{% for meeting in hearings %}
+<article class="card">
+  <h2>Public meeting for this site</h2>
+  <p>{{ meeting.date }} · {{ meeting.time }} Toronto time · {{ meeting.file }}</p>
+  {% if meeting.amendment %}<p>Changes to an existing approval are proposed.</p>{% endif %}
+  {% if meeting.deadline %}<p data-deadline="{{ meeting.deadline }}">Register to speak by <strong>{{ meeting.deadline|replace('T', ' at ') }}</strong> Toronto time.</p>{% endif %}
+  <p><a href="{{ meeting.url }}">Check the original City notice</a> for changes, scope and participation details.
+     This address appears in the notice. It may cover only part of the project.</p>
+</article>
+{% endfor %}
 <div class="grid-2">
   <div>
-    {% if not detail.applications %}
-    <p class="small">No development application is recorded at this address. It is listed because
-      it is a registered rental building; the contact below is the management company on that
-      record, not a demolition notice.</p>
+    {% if detail.property.municipality == 'toronto' and not detail.approvals %}
+    <p><a href="/data#decisions">Check the City decision list</a> for other addresses on the same site.</p>
     {% endif %}
-    <h2>Applications at this address</h2>
+    <h2>Applications linked to this address</h2>
+    <p class="small">Address matching can join nearby properties. A flag may reflect another building
+      on the site or proposed new rentals. Check the original address and any plans to retain existing homes.</p>
     {% if detail.applications %}
       {% for app in detail.applications %}
       <article class="card">
@@ -45,6 +56,13 @@
           {% if app.status %} · Status: {{ app.status }}{% endif %}
           {% if app.ward_name %} · {{ app.ward_name }}{% endif %}
         </p>
+        {% if app.status in ('OMB Appeal', 'Appeal Received', 'TLAB Appeal') %}
+        <p>Appeal status can lag a decision. Check the <a href="https://olt.gov.on.ca/case-status/">Ontario Land Tribunal case record</a> or ask the City planner about recent orders.</p>
+        {% endif %}
+        {% if static_release and pipeline_source and pipeline.get(app.application_number) %}
+        <p class="small"><a href="{{ pipeline_source.url }}">City Development Pipeline</a> · {{ pipeline[app.application_number]|join(' / ') }}
+          · checked {{ pipeline_source.observed[:10] }}. This stage covers the development. It cannot confirm demolition or tenant return.</p>
+        {% endif %}
         {% if app.reason %}<p>{{ app.reason }}</p>{% endif %}
         {% if app.description %}<p class="small">{{ app.description }}</p>{% endif %}
         {% set signals = app.signals %}
@@ -71,6 +89,8 @@
     {% for approval in detail.approvals %}
     <article class="card">
       <h3>Council approval {{ approval.approval_date|date }}</h3>
+      <p>Rental addresses listed by the City — {{ approval.rental_address }}.
+        Figures cover the whole file. A permit date does not establish that work has started.</p>
       <p class="small">Approval is not the same as a completed demolition. Replacement units are
         commitments at approval; delivery is not tracked here.</p>
       <div class="table-wrap">
@@ -96,11 +116,8 @@
       </div>
       <p class="small" style="margin-top:10px">
         {% if approval.rh_file_number %}Rental Housing file {{ approval.rh_file_number }}. {% endif %}
-        {% if approval.staff_report_url %}
-          <a href="{{ approval.staff_report_url }}" rel="external nofollow">Staff report (PDF)</a>.
-        {% endif %}
-        Source: City of Toronto demolition and replacement of rental housing units dataset.
       </p>
+      {% include "_permit.html" %}
     </article>
     {% endfor %}
     {% endif %}
@@ -177,24 +194,18 @@
       {% endif %}
     </div>
 
-    {% set ns = namespace(manager=false) %}
-    {% for building in detail.buildings %}{% if building.provider_name %}{% set ns.manager = true %}{% endif %}{% endfor %}
+    {% if detail.property.municipality == 'toronto' %}
     <div class="card">
-      <h3>Who to contact</h3>
-      {% if ns.manager %}
-        {% for building in detail.buildings if building.provider_name %}
-        <p class="small"><strong>{{ building.provider_name }}</strong>
-          {% if building.source == 'rentsafe' %}— management company on the RentSafeTO record{% else %}— housing provider{% endif %}</p>
-        {% endfor %}
-        <p class="small">Ask for the demolition contractor and the tenant assistance plan. This is a
-          business contact from a City record, not a resident's details.</p>
-      {% else %}
-        <p class="small">No management company is published for this address. For a house demolition,
-          City rules require a Residential Infill notice with the builder's contact to stand at the
-          property line for at least five business days before work starts. The City's 311 line can
-          also confirm the permit holder.</p>
-      {% endif %}
+      <h3>Checking this with neighbours</h3>
+      <p>Look up the street in the <a href="/data#decisions">full Council register</a>.
+        Copy the file number, check the addresses and ask the City planner which homes are affected,
+        whether the proposal changed and when tenants can speak.</p>
+      <p>Check the Housing Issues Report and any tenant assistance plan for bedroom counts,
+        replacement rents, amenities, moving costs and return arrangements.</p>
+      <p><a href="https://www.toronto.ca/city-government/planning-development/rental-housing-demolition/">City process</a> ·
+        <a href="https://www.nodemovictions.ca/resources" rel="external noreferrer">No Demovictions organizing guides</a></p>
     </div>
+    {% endif %}
 
     <div class="card">
       <h3>Sources and provenance</h3>

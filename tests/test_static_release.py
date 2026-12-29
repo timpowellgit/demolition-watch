@@ -58,8 +58,11 @@ class ExportTest(unittest.TestCase):
             'demolished', 'replaced', 'projects', 'demolished_affordable', 'demolished_mid',
             'demolished_high', 'replaced_affordable', 'replaced_mid', 'replaced_high')}
         with tempfile.TemporaryDirectory() as folder, \
+             mock.patch.object(export.salvage, 'snapshot', return_value=None), \
              mock.patch.object(export.queries, 'connect', return_value=conn), \
              mock.patch.object(export, 'source_status', return_value=status), \
+             mock.patch.object(export.tracking, 'context', return_value={
+                 "pipeline": {}, "sources": {}, "notices": [], "consultations": {}}), \
              mock.patch.object(export, 'public_index', return_value=[row]), \
              mock.patch.object(export.queries, 'overview', return_value=counts), \
              mock.patch.object(export.queries, 'recent_candidates', return_value=[]), \
@@ -76,7 +79,7 @@ class ExportTest(unittest.TestCase):
             self.assertIn('&lt;script&gt;', property_html)
             self.assertNotIn('<form', property_html)
             self.assertNotIn('action="/subscribe"', property_html)
-            self.assertIn('Phase 2', (output / 'index.html').read_text())
+            self.assertIn('Upcoming hearings', (output / 'index.html').read_text())
             self.assertFalse((output / 'admin').exists())
             self.assertFalse((output / 'data').exists())
             self.assertFalse((output / 'documents').exists())

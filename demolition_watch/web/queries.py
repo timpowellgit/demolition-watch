@@ -5,7 +5,7 @@ from __future__ import annotations
 import psycopg
 from psycopg.rows import dict_row
 
-from demolition_watch import db
+from demolition_watch import db, register
 
 
 def connect() -> psycopg.Connection:
@@ -16,7 +16,7 @@ def overview(conn: psycopg.Connection) -> dict:
     with conn.cursor() as cursor:
         cursor.execute(
             "select count(*) as applications, "
-            "(select count(*) from property) as properties "
+            "(select count(*) from property ) as properties "
             "from application"
         )
         counts = cursor.fetchone()
@@ -26,19 +26,14 @@ def overview(conn: psycopg.Connection) -> dict:
         )
         candidates = cursor.fetchone()["candidates"]
         cursor.execute(
-            "select count(*) as approvals, "
-            "coalesce(sum(units_demolished), 0) as demolished, "
-            "coalesce(sum(units_replaced), 0) as replaced "
-            "from demolition_approval"
-        )
-        register = cursor.fetchone()
-        cursor.execute(
             "select count(*) as recent from application "
             "where submitted_at >= current_date - interval '30 days'"
         )
         recent = cursor.fetchone()["recent"]
     conn.rollback()
-    return {**counts, "candidates": candidates, "recent": recent, **register}
+    totals = dashboard(conn)["totals"]
+    return {**counts, "candidates": candidates, "recent": recent, "approvals": totals["projects"],
+            "demolished": totals["demolished"], "replaced": totals["replaced"]}
 
 
 def recent_candidates(conn: psycopg.Connection, limit: int = 8) -> list[dict]:
@@ -81,14 +76,14 @@ def search(conn: psycopg.Connection, query: str, limit: int = 40) -> list[dict]:
             left join application a on a.id = pl.entity_id
             left join candidate_assessment ca
                    on ca.application_id = a.id and ca.is_current
-            where p.display_address ilike %s
+            where (p.display_address ilike %s
                or exists (
                     select 1 from property_link pl2
                     join application a2 on a2.id = pl2.entity_id
                     where pl2.property_id = p.id
                       and pl2.entity_type = 'application'
                       and a2.application_number ilike %s
-               )
+               ))
             group by p.id
             order by level desc nulls last, p.display_address
             limit %s
@@ -141,12 +136,12 @@ def property_details(conn: psycopg.Connection, property_ids: list[int]) -> dict[
 
         cursor.execute(
             """
-            select pl.property_id as _property_id, da.*
+            select pl.property_id as _property_id, da.*, null::jsonb as "check"
             from demolition_approval da
             join property_link pl
                    on pl.entity_type = 'demolition_approval' and pl.entity_id = da.id
             where pl.property_id = any(%s)
-            order by da.approval_date desc nulls last
+            order by da.approval_date desc nulls last, da.id
             """,
             (property_ids,),
         )
@@ -186,6 +181,14 @@ def property_details(conn: psycopg.Connection, property_ids: list[int]) -> dict[
     conn.rollback()
 
     for detail in details.values():
+        detail['approvals'] = register.decisions([
+            row for row in detail['approvals']
+            if register.is_demolition(row) and register.matches(detail['property']['display_address'], row)
+        ])
+        detail['archived'] = bool(detail['applications']) and all(
+            app['status'] in {'Closed', 'Inactive', 'Withdrawn', 'Refused', 'Appeal Dismissed'}
+            for app in detail['applications']
+        )
         detail['level'] = 3 if detail['approvals'] else max(
             (application['evidence_level'] or 1 for application in detail['applications']), default=0
         )
@@ -233,54 +236,11 @@ def map_features(
 
 def dashboard(conn: psycopg.Connection) -> dict:
     with conn.cursor() as cursor:
-        cursor.execute(
-            """
-            select extract(year from approval_date)::int as year,
-                   count(*) as projects,
-                   coalesce(sum(units_demolished), 0) as demolished,
-                   coalesce(sum(units_demolished_affordable), 0) as demolished_affordable,
-                   coalesce(sum(units_demolished_mid_range), 0) as demolished_mid,
-                   coalesce(sum(units_demolished_high_end), 0) as demolished_high,
-                   coalesce(sum(units_replaced), 0) as replaced,
-                   coalesce(sum(units_replaced_affordable), 0) as replaced_affordable,
-                   coalesce(sum(units_replaced_mid_range), 0) as replaced_mid,
-                   coalesce(sum(units_replaced_high_end), 0) as replaced_high
-            from demolition_approval
-            where approval_date is not null
-            group by 1 order by 1
-            """
-        )
-        years = cursor.fetchall()
-
-        cursor.execute(
-            """
-            select ward, count(*) as projects,
-                   coalesce(sum(units_demolished), 0) as demolished,
-                   coalesce(sum(units_replaced), 0) as replaced
-            from demolition_approval
-            where ward is not null
-            group by ward order by demolished desc limit 12
-            """
-        )
-        wards = cursor.fetchall()
-
-        cursor.execute(
-            """
-            select count(*) as projects,
-                   coalesce(sum(units_demolished), 0) as demolished,
-                   coalesce(sum(units_demolished_affordable), 0) as demolished_affordable,
-                   coalesce(sum(units_demolished_mid_range), 0) as demolished_mid,
-                   coalesce(sum(units_demolished_high_end), 0) as demolished_high,
-                   coalesce(sum(units_replaced), 0) as replaced,
-                   coalesce(sum(units_replaced_affordable), 0) as replaced_affordable,
-                   coalesce(sum(units_replaced_mid_range), 0) as replaced_mid,
-                   coalesce(sum(units_replaced_high_end), 0) as replaced_high
-            from demolition_approval
-            """
-        )
-        totals = cursor.fetchone()
+        cursor.execute('select da.*, null::jsonb as "check" from demolition_approval da '
+                       'order by approval_date desc nulls last, id')
+        rows = cursor.fetchall()
     conn.rollback()
-    return {"years": years, "wards": wards, "totals": totals}
+    return register.dashboard(rows)
 
 
 def years_with_data(conn: psycopg.Connection) -> list[int]:

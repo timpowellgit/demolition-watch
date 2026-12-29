@@ -90,7 +90,9 @@ jobs:
         run: python -m demolition_watch assess
       - name: Export public assets and enforce free limits
         if: steps.salvage.outputs.publish == 'true'
-        run: python -m demolition_watch export --since 2023-01-01 --allow-stale-sources
+        run: |
+          python -m demolition_watch.tracking
+          python -m demolition_watch export --since 2023-01-01 --allow-stale-sources
       - name: Publish static assets only
         if: steps.salvage.outputs.publish == 'true'
         env:

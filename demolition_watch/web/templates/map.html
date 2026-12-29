@@ -26,9 +26,12 @@
   </label>
   <label>Application status
     <select id="filter-status">
+      {% if static_release %}<option value="exclude-ended" selected>Hide closed, inactive and declined files</option>{% endif %}
       <option value="">Any status</option>
       <option value="Under Review">Under review</option>
       <option value="Council Approved">Council approved</option>
+      <option value="Appeal Received">Appeal received</option>
+      <option value="OMB Appeal">OMB appeal</option>
       <option value="Closed">Closed</option>
     </select>
   </label>
@@ -42,6 +45,7 @@
 </div>
 <div class="map-caption">
   <div class="map-legend" aria-label="Map legend">
+    {% if static_release %}<span><i class="locator"></i>Hearing</span>{% endif %}
     <span><i class="key-dot l1"></i>Application</span>
     <span><i class="key-dot l2"></i>Unverified flag</span>
     <span><i class="key-dot l3"></i>Documented record</span>
@@ -50,8 +54,24 @@
 </div>
 </section>
 
-<p class="small" style="margin-top:12px">Only properties with a recorded coordinate appear.
-  Applications without a location are still listed on their property page.</p>
+<p class="small" style="margin-top:12px">{% if static_release %}The default hides closed, inactive, withdrawn, refused and dismissed planning files.
+  Council rental approvals stay visible. Choose Any status to include historical files.{% endif %}
+  Selecting a year or specific status filters planning applications and hides register-only approvals.
+  For rental decisions by Council date, including sites without coordinates, see the
+  <a href="/data#decisions">full register</a>. Only properties with a recorded coordinate appear.
+  Applications without a location are still listed on their property page.
+  {% if static_release %}Hearing notices are independent of application filters.{% endif %}</p>
+{% if static_release %}
+<section class="docket">
+  <div class="docket-head"><h2>Upcoming hearings</h2><a href="/meetings">All meetings</a></div>
+  <div class="hearing-list">
+  {% for row in meetings if row.kind == 'Rental demolition public meeting' %}
+    {% include "_hearing.html" %}
+  {% else %}<p>No dates on file.</p>{% endfor %}
+  </div>
+  <p class="small">Toronto time. Check the City notice for changes and registration.</p>
+</section>
+{% endif %}
 {% endblock %}
 
 {% block head_extra %}
@@ -60,5 +80,5 @@
 
 {% block body_extra %}
 <script src="{{ url_for('static', path='vendor/maplibre-gl.js') }}"></script>
-<script src="{{ url_for('static', path='map.js') }}"></script>
+<script src="{{ url_for('static', path='map.js') }}?v=atlas1"></script>
 {% endblock %}

@@ -17,3 +17,27 @@ assert.equal(mapFeatures(collection, 1, 2025, 'Under Review').features.length, 0
 assert.equal(mapFeatures(collection, 2, 2026, '').features.length, 0);
 assert.equal(mapFeatures(collection, 2, 2025, 'Closed').features.length, 1);
 console.log('Static search and map filtering checks passed');
+
+const decision = { rental_address: '221, 225 and 227 Sterling Road', addresses: ['221 STERLING RD', '225 STERLING RD', '227 STERLING RD'],
+  rh_file_number: '21 151447 STE 09 RH', project_addresses: ['1 TEST AVE'], anchor: 'decision-1' };
+assert.equal(search([], '225 Sterling Rd.', [decision])[0].url, '/data#decision-1');
+assert.equal(search([], '21151447STE09RH', [decision]).length, 1);
+assert.equal(search([], '1 Test Avenue', [decision])[0].projectOnly, true);
+assert.equal(search([], '25 Sterling', [decision]).length, 0);
+assert.equal(search([{...rows[0], display_address:'250 DUNDAS ST W'}], '250 Dundas Street East').length, 0);
+assert.equal(mapFeatures(collection, 2, '', 'exclude-ended').features.length, 0);
+collection.features[0].properties.approved = true;
+assert.equal(mapFeatures(collection, 3, '', 'exclude-ended').features.length, 1);
+assert.equal(mapFeatures(collection, 3, '2026', 'exclude-ended').features.length, 0);
+assert.equal(search([{...rows[0], display_address:'7-11 ROCHEFORT DR',
+  aliases:['7 ROCHEFORT DR', '11 ROCHEFORT DR']}], '11 Rochefort Drive').length, 1);
+
+const { hearingMatch, localMinute } = context.window.DW_PUBLIC;
+const places = ['1601 Bathurst Street', '1603 Bathurst Street'];
+assert.equal(hearingMatch("1603 Bathurst St", places, ""), true);
+assert.equal(hearingMatch("1602 Bathurst", places, ""), false);
+assert.equal(hearingMatch("601 Bathurst", places, ""), false);
+assert.equal(hearingMatch("22148358STE12RH", [], "22 148358 STE 12 RH"), true);
+assert.equal(hearingMatch(" ", places, ""), false);
+assert.equal(localMinute(new Date('2026-12-31T17:00:00Z')), "2026-12-31T12:00");
+assert.equal(localMinute(new Date('2026-07-01T04:05:00Z')), "2026-07-01T00:05");

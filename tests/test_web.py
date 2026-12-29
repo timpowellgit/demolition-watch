@@ -47,7 +47,7 @@ class SiteShellTest(unittest.TestCase):
     def test_home_page_renders_with_the_three_levels(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
-        self.assertIn("What’s planned for your address?", response.text)
+        self.assertIn("Check your building", response.text)
         self.assertIn("Application detected", response.text)
         self.assertIn("not an eviction notice", response.text)
 
@@ -105,21 +105,28 @@ class SiteDataTest(unittest.TestCase):
         except psycopg.OperationalError as error:
             raise unittest.SkipTest(f"no database: {error}") from error
 
+    def isabella_url(self, slug):
+        with db.connect("app") as conn:
+            row = conn.execute("select id from property where display_address = '164 ISABELLA ST' "
+                               "and municipality='toronto'").fetchone()
+        self.assertIsNotNone(row)
+        return f"/property/{row[0]}/{slug}"
+
     def test_search_finds_a_real_address(self):
         response = self.client.get("/search", params={"q": "Isabella"})
         self.assertEqual(response.status_code, 200)
         self.assertIn("/property/", response.text)
 
     def test_property_page_states_evidence_level_and_safety(self):
-        response = self.client.get("/property/7487/164-isabella-st")
+        response = self.client.get(self.isabella_url("164-isabella-st"))
         self.assertEqual(response.status_code, 200)
         self.assertIn("164 ISABELLA ST", response.text)
         self.assertIn("not a notice to leave", response.text)
-        self.assertIn("Documented demolition proposal", response.text)
+        self.assertIn("Council approval on record", response.text)
         self.assertIn("backgroundfile-288317", response.text)
 
     def test_wrong_slug_redirects_to_the_canonical_url(self):
-        response = self.client.get("/property/7487/wrong-slug", follow_redirects=False)
+        response = self.client.get(self.isabella_url("wrong-slug"), follow_redirects=False)
         self.assertEqual(response.status_code, 301)
         self.assertTrue(response.headers["location"].endswith("/164-isabella-st"))
 
