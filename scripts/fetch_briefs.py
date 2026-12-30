@@ -13,7 +13,7 @@ def fetch(directory: Path) -> None:
     target = directory / name
     if target.exists() and hashlib.sha256(target.read_bytes()).hexdigest() == briefs.SHA256:
         return
-    url = f"https://github.com/timpowellgit/demolition-watch/releases/download/{briefs.EDITION}/{name}"
+    url = f"https://github.com/timpowellgit/demolition-watch/releases/download/{briefs.EDITION}/{name}?rev={briefs.SHA256[:8]}"
     raw = subprocess.check_output(["curl", "-fsSL", "--proto", "=https", "--retry", "3", "--max-time", "90", url])
     if hashlib.sha256(raw).hexdigest() != briefs.SHA256:
         raise ValueError("Unexpected public document index. Refusing to export.")
