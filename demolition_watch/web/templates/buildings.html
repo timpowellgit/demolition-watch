@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_brief.html" import filter, note %}
+{% block title %}Toronto rental demolition files · Demolition Watch{% endblock %}
+{% block content %}
+<header class="case-head">
+  <p class="eyebrow">Toronto / Address index</p>
+  <h1>Rental demolition files</h1>
+  <p class="lede">Find a proposal, see the decision and check what happened to the homes. A file can cover more than one building.</p>
+</header>
+{% call filter() %}
+<option value="recent">Recent proposals, hearings and approvals</option>
+<option value="proposal">Proposals outside the 76 map entries</option>
+<option value="hearing">Upcoming rental hearings</option>
+<option value="lead">Additional leads to check</option>
+<option value="approval">All approvals since 2017</option>
+<option value="history">Original 76 map entries and follow-up</option>
+<option value="all">All records, including historical entries</option>
+{% endcall %}
+<p id="filter-note">Recent includes proposals checked within 90 days, upcoming hearings and approvals from the past year. Older records remain searchable.</p>
+<div id="map" class="files-map" role="region" aria-label="Rental demolition records" data-url="/public/case-map.json" data-static="true" data-files="true" data-zoom="10.4">
+  <p id="map-status" role="status" class="map-message">Loading map…</p>
+</div>
+<p class="keys"><span>Proposal or hearing</span><span>Approval</span><span>Historical entry or lead</span></p>
+<p class="qualification">Only unambiguous City address points appear on this map. Each row below is a record, so a site can appear more than once. <a href="/map">Explore all planning applications and automatic flags ↗</a></p>
+<div id="file-list">
+{% for c in cases|sort(attribute='date', reverse=true)|sort(attribute='archive') %}
+<a class="file-row" href="{{ c.url }}" data-id="{{ c.id }}"
+   data-groups="all {{ c.category }} {% if c.recent %}recent{% endif %} {% if c.show_hearing %}hearing{% endif %}"
+   data-query="{{ c.addresses|join(' | ') }} | {{ c.rh or '' }} | {{ c.proposal.planning if c.proposal }} | {% for r in c.companies %}{{ r.label }} | {% endfor %}{% if c.reading %}{% for r in c.reading.companies %}{{ r.name }} | {% endfor %}{% endif %}">
+  <div><h3>{{ c.site }}</h3><small>{{ c.rh or '' }}{% if c.history %} · Original entry {{ c.history.pin }}{% endif %}{% if not c.mapped %} · No exact point{% endif %}</small></div>
+  <div>{{ c.status }}{% if c.meetings %} · Hearing {{ c.meetings[0].date|date }}{% elif c.date %} · {{ c.date|date }}{% endif %}</div>
+  <div>{% if c.existing is defined and c.existing is not none %}{{ c.existing }} rentals{% else %}Read file{% endif %} ↗</div>
+</a>
+{% endfor %}
+</div>
+<noscript>All records are listed. Use your browser’s Find command to locate an address.</noscript>
+<p>Historical entries refer to a December 2026 snapshot of <a href="{{ history_url }}">No Demovictions’ published map</a>. A site match can refer to the wider project. The map’s inclusion criteria and any private checks are unknown.</p>
+{{ note() }}
+{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="/static/vendor/maplibre-gl.css">{% endblock %}
+{% block body_extra %}<script src="/static/files.js"></script><script src="/static/vendor/maplibre-gl.js"></script><script src="/static/map.js?v=files1"></script>{% endblock %}

@@ -21,6 +21,7 @@
   <meta name="twitter:description" content="{{ self.description() }}">
   <meta name="twitter:image" content="{{ site_url }}/static/og-image.png">
   <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}?v=atlas1">
+  {% if briefs %}<link rel="stylesheet" href="/static/briefs.css">{% endif %}
   {% block head_extra %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
@@ -33,10 +34,16 @@
     </a>
     <nav class="site" aria-label="Main">
       <a href="/search" {% if request.url.path == '/search' %}aria-current="page"{% endif %}><span class="wide-nav">Address search</span><span class="short-nav">Search</span></a>
+      {% if briefs %}
+      {% for url, label in [('/buildings','Map & files'),('/compare','Compare'),('/outcomes','Follow-up'),('/updates','Updates')] %}
+      <a href="{{ url }}" {% if request.url.path == url %}aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+      {% else %}
       <a href="/map" {% if request.url.path == '/map' %}aria-current="page"{% endif %}><span class="wide-nav">City map</span><span class="short-nav">Map</span></a>
       <a href="/data" {% if request.url.path == '/data' %}aria-current="page"{% endif %}><span class="wide-nav">Council decisions</span><span class="short-nav">Decisions</span></a>
       {% if static_release %}<a href="/meetings" {% if request.url.path == '/meetings' %}aria-current="page"{% endif %}>Hearings</a>{% endif %}
 
+      {% endif %}
       <a href="/about" {% if request.url.path == '/about' %}aria-current="page"{% endif %}>About</a>
     </nav>
   </div>
@@ -69,7 +76,7 @@
       <a href="https://open.toronto.ca/open-data-licence/" rel="license">Open Government Licence – Toronto</a>.
       Application data from the City's Application Information Centre and open data portal.
       Maps use OpenStreetMap data and OpenFreeMap tiles.</p>
-    <p class="small">Version {{ version }} · <a href="/salvage">Brick salvage</a> · <a href="/about#privacy">Privacy</a> ·
+    <p class="small">Version {{ version }} · {% if briefs %}<a href="/data">Decisions</a> · <a href="/meetings">Hearings</a> · <a href="/map">Planning map</a> · {% endif %}<a href="/salvage">Brick salvage</a> · <a href="/about#privacy">Privacy</a> ·
       <a href="/about#corrections">Corrections</a> · <a href="/feed.xml">RSS</a> ·
       <a href="{{ '/public/status.json' if static_release else '/healthz' }}">status</a></p>
   </div>

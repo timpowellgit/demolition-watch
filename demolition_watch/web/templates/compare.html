@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Compare Toronto rental decisions · Demolition Watch{% endblock %}
+{% block description %}Read two Toronto rental demolition decisions side by side. Check what Council required, what staff recommended and what a temporary move could cost.{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="/static/compare.css">{% endblock %}
+{% block content %}
+<div class="comparison" id="compare" data-topics="{{ terms.items()|list|tojson|forceescape }}">
+  <header>
+    <p class="eyebrow">Toronto · {{ briefs.comparable }} decisions with indexed conditions</p>
+    <h1>Compare tenant protections</h1>
+    <p>Choose two rental demolition approvals. See what Council required for each project and where the terms differ.</p>
+    <p class="compare-jumps"><a href="#conditions">Council decisions ↓</a> <a href="#staff">Staff recommendations ↓</a> <a href="#cost">Cost of moving ↓</a></p>
+  </header>
+  <noscript><p>JavaScript is needed to compare files and calculate costs. Individual decisions are available in the <a href="/buildings">building directory</a>.</p></noscript>
+  <p id="compare-status" role="status"></p>
+  <div class="compare-pickers pair no-print" hidden>
+    {% for side in ['a', 'b'] %}
+    <label><span>Decision {{ side|upper }}</span><select id="decision-{{ side }}"></select></label>
+    {% endfor %}
+  </div>
+  <div id="compare-result" hidden>
+    <div class="pair" id="compare-summary"></div>
+    <p class="qualification">Totals cover each whole file in the <a href="{{ register_url }}">City register</a>. An approval does not establish that homes were built or tenants returned.</p>
+    <div id="compare-bedrooms"></div>
+    <section id="conditions">
+      <h2>What Council required</h2>
+      <p>These AI-assisted summaries cover selected clauses. A missing entry means we haven’t documented that term. Check the decision and any amendments.</p>
+      <div id="compare-terms"></div>
+    </section>
+    <section id="staff">
+      <h2>What staff recommended</h2>
+      <p>Staff reports can explain eligibility and amounts. Check the final agreement for the terms that apply to you.</p>
+      <div id="compare-staff"></div>
+    </section>
+    <p class="compare-jumps no-print"><a href="#compare">Change decisions ↑</a> <button type="button" id="print-compare" class="button secondary">Print comparison</button></p>
+  </div>
+  <section id="cost" class="no-print">
+    <p class="eyebrow">Private calculator · Canadian dollars</p>
+    <h2>What could a move cost?</h2>
+    <p>Estimate extra rent during a temporary move, plus moving costs in both directions. Your figures stay on this page. We don’t save them or send them anywhere.</p>
+    <div class="cost-grid">
+      <div>
+        <div class="cost-fields">
+          <label>Current monthly rent ($)<input id="rent-now" type="number" min="0" step=".01" inputmode="decimal" autocomplete="off" required placeholder="Required"></label>
+          <label>Temporary monthly rent ($)<input id="rent-away" type="number" min="0" step=".01" inputmode="decimal" autocomplete="off" required placeholder="Required"></label>
+        </div>
+        <label>Or try an average Toronto-area asking rent
+          <select id="rent-example" autocomplete="off">
+            <option value="">Enter your own temporary rent</option>
+            {% for rent in market.rents %}
+            <option value="{{ rent.amount }}">{{ rent.label }} · {{ '${:,}'.format(rent.amount) }} / month</option>
+            {% endfor %}
+          </select>
+        </label>
+        <p class="qualification"><a href="{{ market.url }}">Statistics Canada, {{ market.quarter }}</a> · Toronto metropolitan area, apartments. A regional example can differ from local listings and the formula in an agreement.</p>
+        <div class="cost-fields">
+          <label>Months away<input id="months-away" type="number" min="1" max="600" step="1" inputmode="numeric" autocomplete="off" required placeholder="Required"></label>
+          <label>Both moves combined ($)<input id="moving" type="number" min="0" step=".01" inputmode="decimal" autocomplete="off" placeholder="Optional · 0"></label>
+          <label>Total assistance offered ($)<input id="assistance" type="number" min="0" step=".01" inputmode="decimal" autocomplete="off" placeholder="Optional · 0"></label>
+        </div>
+        <button id="clear-cost" class="button secondary" type="button">Clear figures</button>
+      </div>
+      <div class="estimate">
+        <h3>Estimated out-of-pocket cost</h3>
+        <output id="cost-total" for="rent-now rent-away months-away moving assistance" aria-live="polite"></output>
+        <dl>
+          <div><dt>Extra rent per month</dt><dd id="monthly-gap">—</dd></div>
+          <div><dt>Extra rent for the full stay</dt><dd id="stay-gap">—</dd></div>
+          <div><dt>With moving costs</dt><dd id="cost-gross">—</dd></div>
+        </dl>
+        <p>We count only increases in rent, add both moves, then subtract the assistance you enter. Blank optional amounts count as $0. This estimate cannot determine eligibility or compensation.</p>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+{% block body_extra %}<script src="/static/compare.js"></script>{% endblock %}

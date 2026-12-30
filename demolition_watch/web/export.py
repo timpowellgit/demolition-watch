@@ -6,6 +6,7 @@ import datetime
 import email.utils
 import html
 import json
+import os
 import pathlib
 import shutil
 from types import SimpleNamespace
@@ -16,7 +17,7 @@ import psycopg
 from demolition_watch import config, register, salvage, tracking
 from demolition_watch.notify import service as notify_service
 from demolition_watch.sources import catalog
-from demolition_watch.web import queries
+from demolition_watch.web import briefs, queries
 from demolition_watch.web.salvage_context import add_public_context
 from demolition_watch.web.templating import BASE_DIR, LEVEL_NAMES, slugify, templates
 
@@ -186,20 +187,7 @@ def export_site(
 
         today = datetime.datetime.now(tracking.TORONTO).date()
         upcoming = tracking.calendar(context, today)
-        render("index.html", "index.html", stats=queries.overview(conn),
-               candidates=queries.recent_candidates(conn), meetings=upcoming)
-        render("search.html", "search.html", query="", results=[], meetings=upcoming)
-        render("map.html", "map.html", years=queries.years_with_data(conn), meetings=upcoming)
-        hearing_by_address = {}
-        for item in upcoming:
-            addresses = {key for label in item.get("addresses", []) for key in register.explicit_addresses(label)}
-            for key in addresses:
-                hearing_by_address.setdefault(key, []).append(item)
-        render("meetings.html", "meetings.html", meetings=upcoming, today=today,
-               sources=context["sources"])
-        write("public/meetings.json", _json(upcoming))
         dashboard = queries.dashboard(conn)
-        render("data.html", "data.html", dashboard=dashboard)
         fields = ("external_id", "ibms_address", "rental_address", "rh_file_number", "ward",
                   "check", "approval_type", "approval_date", "units_demolished", "units_replaced",
                   "units_demolished_affordable", "units_replaced_affordable", "demolition_permit_issued",
@@ -212,6 +200,24 @@ def export_site(
             record["project_addresses"] = sorted(register.explicit_addresses(record["ibms_address"]))
             record["addresses"] = sorted(register.explicit_addresses(record["rental_address"]))
         write("public/decisions.json", _json(records))
+        profiles, pages = {}, []
+        if os.getenv("DW_BRIEFS") == "1":
+            edition = briefs.load(required=True)
+            profiles, pages = briefs.publish(conn, edition, records, rows, context, upcoming, today,
+                                              env, render, write, status)
+        render("data.html", "data.html", dashboard=dashboard)
+        render("index.html", "index.html", stats=queries.overview(conn),
+               candidates=queries.recent_candidates(conn), meetings=upcoming)
+        render("search.html", "search.html", query="", results=[], meetings=upcoming)
+        render("map.html", "map.html", years=queries.years_with_data(conn), meetings=upcoming)
+        hearing_by_address = {}
+        for item in upcoming:
+            addresses = {key for label in item.get("addresses", []) for key in register.explicit_addresses(label)}
+            for key in addresses:
+                hearing_by_address.setdefault(key, []).append(item)
+        render("meetings.html", "meetings.html", meetings=upcoming, today=today,
+               sources=context["sources"])
+        write("public/meetings.json", _json(upcoming))
         salvage_snapshot = add_public_context(conn, salvage.snapshot())
         render("salvage.html", "salvage.html", snapshot=salvage_snapshot)
         if salvage_snapshot:
@@ -228,6 +234,7 @@ def export_site(
         render("about.html", "about.html", contact=config.CONTACT or "the repository issue tracker")
         render("404.html", "404.html")
         sitemap = [f"<url><loc>{html.escape(config.SITE_URL)}/salvage</loc></url>"]
+        sitemap.extend(f"<url><loc>{html.escape(config.SITE_URL + path)}</loc></url>" for path in pages)
         for start in range(0, len(rows), 500):
             batch = rows[start:start + 500]
             details = queries.property_details(conn, [row['id'] for row in batch])
@@ -235,7 +242,9 @@ def export_site(
                 addresses = register.explicit_addresses(row["display_address"])
                 hearings = (hearing_by_address.get(next(iter(addresses)), [])
                             if len(addresses) == 1 and row.get("municipality") == "toronto" else [])
-                render(row["url"].lstrip("/") + ".html", "property.html", detail=details[row['id']], hearings=hearings,
+                related = (profiles.get(next(iter(addresses)), [])
+                           if len(addresses) == 1 and row.get("municipality") == "toronto" else [])
+                render(row["url"].lstrip("/") + ".html", "property.html", detail=details[row['id']], hearings=hearings, related=related,
                        canonical_url=config.SITE_URL + row["url"], subscribed=None)
                 sitemap.append(f"<url><loc>{html.escape(config.SITE_URL + row['url'])}</loc></url>")
             print(f"exported {start + len(batch)} property pages", flush=True)

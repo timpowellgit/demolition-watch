@@ -65,7 +65,9 @@ jobs:
         with:
           node-version: '22'
       - name: Static search and map filters
-        run: node tests/test_static_assets.cjs
+        run: |
+          node tests/test_static_assets.cjs
+          node tests/test_compare.cjs
 
   image:
     runs-on: ubuntu-latest

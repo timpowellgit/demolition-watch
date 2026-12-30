@@ -18,6 +18,7 @@
     {% if detail.archived %}<strong>Historical record · All linked planning files are closed, inactive, withdrawn, refused or dismissed.</strong>{% endif %}
   </p>
 </header>
+{% for item in related %}<p class="case-link"><a href="{{ item.url }}">{{ item.site }} · {{ item.status }} ↗</a> · Address match, check exact scope</p>{% endfor %}
 
 <div class="notice">
   <p><strong>This is not a notice to leave.</strong> A development application is a request to

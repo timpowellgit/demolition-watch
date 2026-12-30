@@ -1,0 +1,24 @@
+{% macro source(r, label='') -%}
+<a class="source" href="{{ r.url }}">{{ label or r.locator or r.version }} ↗</a>{% if r.checked %} <small>checked {{ r.checked|date }}</small>{% endif %}
+{%- endmacro %}
+{% macro report(r) -%}
+<article class="finding">
+  <div class="eyebrow">{{ r.stage }}{% if r.observed %} · {{ r.observed|date }}{% endif %}</div>
+  <h3>{{ r.label }}</h3>
+  <p>{{ r.value }}</p>
+  {% if r.scope %}<p class="qualification">{{ r.scope }}</p>{% endif %}
+  {{ source(r) }}
+</article>
+{%- endmacro %}
+{% macro count(n) -%}{{ n if n is defined and n is not none else 'Unknown' }}{%- endmacro %}
+{% macro note() %}
+<p class="qualification">Independent, AI-assisted summaries of public records. Open the cited documents before relying on a figure. A proposal does not end a tenancy. Missing evidence leaves the outcome unknown.</p>
+{% endmacro %}
+{% macro filter() %}
+<div class="file-filter no-print">
+<label>Find a building, file or organization
+<input id="filter-text" type="search" placeholder="Street, organization or file"></label>
+<label>Show <select id="filter-type">{{ caller() }}</select></label>
+<output id="file-count" aria-live="polite"></output>
+</div>
+{% endmacro %}

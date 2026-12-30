@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% from "_brief.html" import source, report, count, note %}
+{% block title %}{{ case.site }} · Demolition Watch{% endblock %}
+{% block content %}
+{% set r = case.reading or {} %}
+{% set d = case.record %}
+{% set h = case.history %}
+<header class="case-head">
+  <p class="eyebrow"><a href="/buildings">Toronto files</a> / {{ case.status }}</p>
+  <h1>{{ case.site }}</h1>
+  <p>{% if case.rh %}{{ case.rh }} · {% endif %}{% if case.date %}{{ 'Decision' if d else 'Record' }} {{ case.date|date }}{% endif %}</p>
+  {% if d or case.category == 'proposal' %}
+  <div class="twins">
+    <p><strong>{{ count(case.existing) }}</strong> rentals {{ 'approved' if d else 'proposed' }} for removal</p>
+    <p><strong>{{ count(case.replacements) }}</strong> {{ 'required' if d else 'proposed' }} replacements</p>
+  </div>
+  <p class="qualification">Figures cover the whole file. One project can span several buildings.</p>
+  {% endif %}
+  {% if case.proposal %}<p class="lede">{{ case.proposal.finding }}</p>
+  <p>Planning file {{ case.proposal.planning }} · {{ case.application.status if case.application else 'Status unknown' }}
+    {% if case.application_url %}<a href="{{ case.application_url }}">Planning record ↗</a>{% endif %}</p>
+  {% if case.pipeline %}<p>City development pipeline · {{ case.pipeline|join(', ') }}. This describes the wider development.</p>{% endif %}
+  {% if case.category == 'proposal' %}<p>Rental decision unconfirmed. Check for a newer Council or delegated decision.</p>{% endif %}{% endif %}
+  {% if h %}<p class="lede">{{ h.finding }}</p>
+  {% if h.document_count and h.scope == 'decision' and h.stage != 'Amendment' %}<p>Rentals identified in the decision · {{ h.document_count }} across the file.</p>{% endif %}
+  <p>Historical map entry {{ h.pin }} · {{ h.scope }} · reviewed {{ h.reviewed|date }}. <a href="{{ history_url }}">No Demovictions map</a></p>
+  {% if case.linked %}<p class="case-link"><a href="{{ case.linked }}">See the approval, protections and follow-up →</a></p>{% endif %}{% endif %}
+  {% for meeting in case.meetings %}{% with row=meeting %}{% include "_hearing.html" %}{% endwith %}{% endfor %}
+  {% if case.comparable %}<a class="button" href="/compare?a={{ case.id }}">Compare this decision</a>{% endif %}
+  {% if d %}<a class="text-link" href="#follow">What happened next? ↓</a>{% endif %}
+</header>
+<div class="case-grid">
+<section>
+  {% if d %}
+  <h2>Which homes?</h2>
+  <p>{{ d.approval_type }} · Ward {{ d.ward or 'unknown' }}</p>
+  {% if d.ibms_address != case.site %}<p>Wider project address · {{ d.ibms_address }}</p>{% endif %}
+  {% if d.check_bands %}<p>Check affordability figures against the report. The categories need review.</p>{% endif %}
+  <table><caption>Rent categories recorded at approval</caption>
+    <thead><tr><th>Category</th><th>Existing</th><th>Replacement</th></tr></thead>
+    <tbody>{% for k, label in [('affordable','Affordable'),('mid_range','Mid-range'),('high_end','High-end')] %}
+    <tr><th>{{ label }}</th><td>{{ count(d['units_demolished_' ~ k]) }}</td><td>{{ count(d['units_replaced_' ~ k]) }}</td></tr>{% endfor %}</tbody>
+  </table>
+  <p><a href="/data#{{ d.anchor }}">Register entry and reporting caveats</a></p>
+  {% endif %}
+  {% set mix = r.bedrooms.mix if r.bedrooms else case.proposal.mix if case.proposal else none %}
+  {% if mix %}
+  <h2>Bedroom changes</h2>
+  <table><thead><tr><th>Unit type</th><th>Existing → {{ 'approved' if d else 'proposed' }}</th></tr></thead>
+  <tbody>{% for label in ['Studios','1 bedroom','2 bedrooms','3 bedrooms','4 bedrooms','5 bedrooms'] if label in mix %}
+  <tr><th>{{ label }}</th><td>{{ mix[label] }}</td></tr>{% endfor %}</tbody></table>
+  {% if r.bedrooms %}{{ source(r.bedrooms) }} · <a href="{{ r.bedrooms.council }}">{{ r.bedrooms.clause }}</a>{% else %}{{ source(case.citations[0]) }}{% endif %}
+  {% elif d %}<p class="qualification">No checked bedroom breakdown in this edition.</p>{% endif %}
+  {% if d %}
+  <h2>What did Council require?</h2>
+  {% if case.changed %}<p>The register changed. Earlier terms are hidden until the documents are checked again.</p>
+  {% elif r.held %}<p>The address, figures or decision need reconciliation. This file is excluded from comparisons. Check the decision and any amendments below.</p>
+  {% elif not case.comparable %}<p>Conditions have not yet been indexed. Check the City record.</p>{% endif %}
+  {% for doc in r.terms %}
+  <h3>{{ doc.stage }} · {{ source(doc) }}</h3>
+  <dl class="clauses">{% for field, label in terms.items() if doc.terms.get(field) %}<dt>{{ label }}</dt><dd>{{ doc.terms[field] }}</dd>{% endfor %}</dl>
+  {% endfor %}
+  {% if case.assistance and not r.held %}
+  <h2>Assistance in the reports</h2><p>Recommendations and eligibility details may change. Check the final agreement for payment amounts.</p>
+  {% for item in case.assistance %}{{ report(item) }}{% endfor %}
+  {% endif %}
+  <h2 id="follow">What happened next?</h2>
+  <p>Rental demolition permit · {{ d.demolition_permit_issued|date or 'No date in the register' }}{% if d.second_demolition_permit_issued %} and {{ d.second_demolition_permit_issued|date }}{% endif %}</p>
+  <p>Replacements delivered · {{ 'Report available below' if case.built else 'Unknown' }}<br>Tenant returns · {{ 'Report available below' if case.returns else 'Unknown' }}</p>
+  {% if r.held %}<p class="qualification">Reports below may describe only part of this project. File details need review.</p>{% endif %}
+  {% for item in case.delivery|sort(attribute='stage', reverse=true) %}{{ report(item) }}{% endfor %}
+  {% else %}
+  <h2>Check the documents</h2>
+  {% for doc in case.citations %}<p>{{ source(doc, doc.version ~ ' · ' ~ doc.locator if doc.locator == 'Decision and summary' else '') }}</p>{% endfor %}
+  {% endif %}
+  {% if case.permits %}
+  <h2>Permits at these addresses</h2>
+  <p>These permit folders share an address and were filed from the record year onward. They can cover other work. A closed folder can reflect cancellation.</p>
+  {% for p in case.permits %}
+  <p class="finding"><strong>{{ p.address }} · {{ p.status }}</strong><br>{{ p.number }} / {{ p.revision }} · {{ p.structure or 'Structure unknown' }}<br>Filed {{ p.filed|date }}{% if p.issued %} · Issued {{ p.issued|date }}{% endif %}{% if p.closed %} · Closed {{ p.closed|date }}{% endif %}<br>{{ source(references[p.source], p.source) }}</p>
+  {% endfor %}{% endif %}
+</section>
+<aside>
+  {% if d %}<h2>Sources</h2>
+  <p><a href="{{ register_url }}">City rental register ↗</a></p>
+  {% for doc in case.citations + (r.references or []) %}<p>{{ source(doc) }}</p>{% endfor %}{% endif %}
+  {% if case.addresses %}<h3>Address matches</h3><p>{{ case.addresses|join(' · ') }}</p>
+  <p class="qualification">Use the cited report to check which homes are affected. Map points never divide up project totals.</p>
+  {% elif d %}<p>Precise rental addresses unresolved. No map marker assigned.</p>{% endif %}
+  {% for pin in case.pins %}<p><a href="/building/map-{{ pin }}">Original map entry {{ pin }} and follow-up</a></p>{% endfor %}
+  {% if d %}<h2>Who is involved?</h2>
+  <p>Roles apply to the date and scope of each source. An applicant may represent someone else.</p>
+  {% if r.held %}<p>File details need reconciliation. Verify any organization against the linked document.</p>{% endif %}
+  {% for item in r.companies %}<p><a href="/buildings?group=all&amp;q={{ item.name|urlencode }}">{{ item.name }}</a> · {{ item.role }}<br>{{ source(item,'Source') }}</p>{% endfor %}
+  {% for item in case.companies %}{{ report(item) }}{% endfor %}
+  {% if not r.companies and not case.companies %}<p>No organization verified here.</p>{% endif %}{% endif %}
+  {{ note() }}
+  <p><a href="/compare#cost">Estimate the cost of moving</a></p>
+  <p><a href="/updates">See recent changes</a></p>
+  <button class="button no-print" id="print-page" type="button">Print / save PDF</button>
+</aside>
+</div>
+{% endblock %}
+{% block body_extra %}<script src="/static/files.js"></script>{% endblock %}

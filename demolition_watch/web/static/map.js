@@ -60,6 +60,13 @@
       return response.json();
     });
     if (includeAll) return publicData;
+    if (config.files) {
+      const all = await publicData;
+      const ids = window.DW_VISIBLE_FILES;
+      const features = all.features.filter(f => ids ? ids.has(f.properties.id) :
+        (f.properties.meeting || (!f.properties.archive && f.properties.category !== "lead")));
+      return {type: "FeatureCollection", features};
+    }
     if (leads) config.level = leads.checked ? "2" : "3";
     return window.DW_PUBLIC.mapFeatures(await publicData,
       document.getElementById("filter-level")?.value || config.level || "1",
@@ -118,15 +125,25 @@
       source: "properties",
       paint: {
         "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 4, 14, 9],
-        "circle-color": levelColor,
+        "circle-color": config.files ?
+          ["case", ["any", ["get", "meeting"], ["==", ["get", "category"], "proposal"]], "#d34019",
+            ["==", ["get", "category"], "approval"], "#243cba", "#52635b"] : levelColor,
         "circle-opacity": 0.77,
         "circle-stroke-width": 1,
         "circle-stroke-color": "#fbfaf7",
       },
     });
 
-    if (config.static) addHearingLabels(await data(true));
+    if (config.static && config.preview) {
+      const points = await data(true);
+      if (config.files) {
+        const notices = points.features.filter(f => f.properties.meeting);
+        addHearingLabels({features: notices});
+      } else addHearingLabels(points);
+    }
+    if (config.files && !config.preview) refresh();
     const popup = new maplibregl.Popup({ closeButton: true, maxWidth: "280px" });
+    document.addEventListener("files-filtered", () => popup.remove());
     map.on("click", "property-circles", function (event) {
       const feature = event.features[0];
       const props = feature.properties;
@@ -135,10 +152,10 @@
       const address = document.createElement("strong");
       address.textContent = props.address;
       const evidence = document.createElement("p");
-      evidence.textContent = (label[props.level] || "") + (Number(props.level) === 2 ? " — unverified" : "");
+      evidence.textContent = props.label || (label[props.level] || "") + (Number(props.level) === 2 ? " — unverified" : "");
       const link = document.createElement("a");
       link.href = props.url;
-      link.textContent = "Open property";
+      link.textContent = config.files ? "Open building file" : "Open property";
       const [longitude, latitude] = feature.geometry.coordinates;
       const streetView = document.createElement("a");
       const panorama = new URL("https://www.google.com/maps/@");
@@ -165,6 +182,7 @@
     });
   });
 
+  document.addEventListener("files-filtered", refresh);
   let refreshNumber = 0;
   async function refresh() {
     const number = ++refreshNumber;

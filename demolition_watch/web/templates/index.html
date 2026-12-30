@@ -7,7 +7,7 @@
 <section class="atlas" aria-labelledby="tracker">
   <div class="lookup">
     <h1 id="tracker">Rental demolition<br> in <i>Toronto</i></h1>
-    <p>Check your building for demolition proposals, upcoming hearings and Council decisions.</p>
+    <p>{% if briefs %}Look up a building, compare tenant protections and see whether tenants moved back.{% else %}Check your building for demolition proposals, upcoming hearings and Council decisions.{% endif %}</p>
     <form action="/search" method="get" role="search" class="address-form">
       <label class="sr-only" for="q">Address or application number</label>
       <input id="q" type="search" name="q" placeholder="Street address or file number" autocomplete="off" required>
@@ -15,20 +15,28 @@
         <svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" stroke="currentColor" fill="none" stroke-width="1.8"><circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/></svg>
       </button>
     </form>
+    {% if briefs %}<div class="quick-links">
+      <a href="/compare">Compare terms ↗</a><a href="/outcomes">Track returns ↗</a><a href="/updates">Latest changes ↗</a>
+    </div>{% endif %}
     {% if static_release %}<div id="freshness-warning" role="status"></div>{% endif %}
   </div>
   <div class="atlas-map">
     <div id="map" role="region" aria-label="Map of Toronto housing records"
-         data-url="{{ '/public/map.json' if static_release else '/api/geojson' }}" data-level="3" data-zoom="11" data-preview="true"
+         {% if briefs %}data-files="true" data-url="/public/case-map.json"{% else %}data-url="{{ '/public/map.json' if static_release else '/api/geojson' }}"{% endif %} data-level="3" data-zoom="11" data-preview="true"
          {% if static_release %}data-static="true"{% endif %}>
       <p id="map-status" class="map-message" role="status">Loading Toronto map…</p>
       <noscript><p class="map-message">Enable JavaScript for the map or browse the addresses here.</p></noscript>
     </div>
     <div class="atlas-legend">
+      {% if briefs %}
+      <div class="keys"><span>Proposals & hearings</span><span>Approvals · past year</span></div>
+      <a href="/buildings">All files and map ↗</a>
+      {% else %}
       {% if static_release %}<span><i class="locator"></i>Hearing</span>{% endif %}
       <span><i class="key-dot l3"></i>Documented record</span>
       {% if static_release %}<label><input id="show-leads" type="checkbox"> Show unverified flags</label>{% endif %}
       <a href="/map">Full map</a>
+      {% endif %}
     </div>
   </div>
   <div class="docket">
@@ -54,6 +62,26 @@
   </div>
 </section>
 <div class="below-map">
+{% if briefs %}
+<section class="front-index">
+  <div>
+    <p class="eyebrow">Beyond the original map</p>
+    <h2>Proposals to watch</h2>
+    <p>{{ briefs.proposals }} sites covering {{ briefs.proposed }} rental homes have proposals in City documents outside the <a href="/buildings?group=history">76 historical map entries</a>. No rental decision has been confirmed here. The City can revise or reject a proposal.</p>
+    {% for c in proposals %}<a href="{{ c.url }}" class="index-row">{{ c.site }} <span>{{ c.existing }} rentals ↗</span></a>{% endfor %}
+    <p><a href="/buildings?group=lead">Additional leads to investigate →</a></p>
+  </div>
+  <div>
+    <p class="eyebrow">After a decision</p>
+    <h2>What did tenants get?</h2>
+    <p>Look up the conditions Council required and check for later reports of what was built and who moved back.</p>
+    <a class="index-row" href="/compare">{{ briefs.comparable }} decisions with comparable terms <span>Compare ↗</span></a>
+    <a class="index-row" href="/compare#cost">Will assistance cover the rent gap? <span>Calculate ↗</span></a>
+    <a class="index-row" href="/outcomes">{{ briefs.returned }} files with reports of tenant returns <span>Read ↗</span></a>
+    <p><a href="/data">All {{ briefs.approvals }} approvals since 2017</a> · <a href="/about">Sources and limitations</a></p>
+  </div>
+</section>
+{% else %}
 <section class="home-stats" aria-label="Toronto in numbers">
   <div class="stat"><strong>{{ stats.applications|number }}</strong><span>Development applications in the database</span></div>
   <div class="stat"><strong>{{ stats.candidates|number }}</strong><span>Applications flagged across all years <small>Unverified</small></span></div>
@@ -103,6 +131,7 @@
     <a class="text-link" href="/about">Sources and methodology <span aria-hidden="true">↗</span></a>
   </aside>
 </div>
+{% endif %}
 </div>
 {% endblock %}
 
@@ -112,5 +141,5 @@
 
 {% block body_extra %}
 <script src="{{ url_for('static', path='vendor/maplibre-gl.js') }}"></script>
-<script src="{{ url_for('static', path='map.js') }}?v=atlas1"></script>
+<script src="{{ url_for('static', path='map.js') }}?v=files1"></script>
 {% endblock %}

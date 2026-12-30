@@ -19,6 +19,9 @@ def verify(directory: Path) -> None:
         )
     }
     expected = json.loads(files["status.json"])
+    if expected.get("briefs"):
+        for name in ("cases.json", "buildings.json", "case-map.json", "comparisons.json", "updates.json"):
+            files[name] = (directory / name).read_bytes()
     if expected["preview"] or not expected["properties"]:
         raise SystemExit("Refusing a preview or empty release")
     deadline = time.monotonic() + 180

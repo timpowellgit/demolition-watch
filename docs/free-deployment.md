@@ -1,13 +1,13 @@
 # Free public release
 
-The first release publishes automatic application flags, address search, maps,
-property pages, City approval statistics, sources and RSS. Manual review,
+The static site publishes building files, Council comparisons, hearing notices,
+permit matches, post-approval reports, address search, maps and RSS. Manual review,
 document upload and email subscriptions are Phase 2. Unverified flags remain
 explicitly unverified. The existing review implementation remains available
 locally but is not part of the hosted site.
 
 The public release is live at
-[demolition-watch.common-record.workers.dev](https://demolition-watch.common-record.workers.dev).
+[demolitionwatch.ca](https://demolitionwatch.ca).
 Daily publication is enabled at 05:23 UTC. The full hosted refresh, assessment,
 export, deployment and exact-build verification
 [passed on 2026-12-05](https://github.com/timpowellgit/demolition-watch/actions/runs/47490653259)
@@ -52,9 +52,19 @@ Use the existing configured least-privilege `APP_DATABASE_URL`. No schema-owner
 connection is needed to export. Supply the intended public origin in `SITE_URL`:
 
 ```bash
-SITE_URL=https://demolition-watch.<your-workers-subdomain>.workers.dev \
-  .venv/bin/python -m demolition_watch export --output dist
+python -m scripts.fetch_briefs
+python -m demolition_watch.web.progress
+python -m demolition_watch.tracking
+DW_BRIEFS=1 SITE_URL=https://demolitionwatch.ca python -m demolition_watch export --since 2023-01-01 --output dist
 ```
+
+The workflows enable the building files with `DW_BRIEFS=1`. Both refresh feeds and fetch the public citation edition. The release reference and expected SHA-256 live in `demolition_watch/web/briefs.py`. For an offline replay, reuse those exact cached inputs and the same database snapshot. The calendar and 90-day windows depend on the Toronto date.
+
+The editor creates a new edition by running `python -m scripts.prepare_briefs EVIDENCE REGISTER EDITORIAL GRADES OUTPUT` against separately maintained structured readings. REGISTER is the corresponding public decisions JSON. EDITORIAL contains individually sourced proposal, lead and correction summaries. GRADES is the comparison eligibility CSV. The script selects fields from the document readings, exact reviewed address lists, municipal address points, rent benchmark and historical index. It never reads private submissions. Inspect the output for sensitive material, conflicting decisions and newer amendments before publishing a new versioned release asset. Update the edition and digest together. Never replace an old edition in place.
+
+A clean checkout can rebuild the public directory from the release asset. This reproduces the joins, comparison exclusions and display. It cannot reproduce the original human or AI reading of a document. Missing or changed register evidence suspends the comparison for that file. A permit date alone cannot establish construction or return. An address with no unique point remains visible in the list. Source outages appear in `public/status.json`. A failure fetching or verifying the citation edition blocks release.
+
+A public reader can inspect [all cases](https://demolitionwatch.ca/public/cases.json), [comparison data](https://demolitionwatch.ca/public/comparisons.json) and [changes](https://demolitionwatch.ca/public/updates.json). Count distinct file IDs within a category. History entries can refer to an approval in the same file. Never sum both.
 
 The output directory must be empty. A failed export must never be deployed.
 For a small local preview, use `--limit 10 --output /path/to/new-preview`.

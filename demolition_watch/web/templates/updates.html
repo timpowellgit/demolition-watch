@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_brief.html" import note %}
+{% block title %}Hearings and changes · Demolition Watch{% endblock %}
+{% block content %}
+<header class="case-head">
+  <p class="eyebrow">Toronto / Early warning</p>
+  <h1>Hearings and changes</h1>
+  <p class="lede">Check speaking deadlines, new rental proposals and recent changes to flagged development applications.</p>
+  <p><a href="/meetings">All planning meetings</a> · <a href="/public/updates.json">Download updates</a> · <a href="/feed.xml">Application flags RSS</a></p>
+</header>
+<div class="case-grid">
+<section>
+  <h2>Upcoming rental hearings</h2>
+  <p>Toronto time. Check the City notice before making plans.</p>
+  {% for row in hearings if row.kind == 'Rental demolition public meeting' %}{% include "_hearing.html" %}
+  {% else %}<p>No upcoming rental hearings in this snapshot. <a href="https://secure.toronto.ca/nm/opendata.do">Check City notices</a>.</p>{% endfor %}
+  <h2>Changes since {{ since|date }}</h2>
+  <p>These are automatic flags, unverified. Each row is a change the City feed showed us. A planning update can cover an entire site.</p>
+  {% for e in events %}
+  <article class="finding">
+    <p class="eyebrow">Seen {{ e.seen|date }} · {{ e.number }}</p>
+    <h3><a href="{{ e.url }}">{{ e.addresses|join(', ') }} ↗</a></h3>
+    <p>{% if e.change == 'status_changed' %}Status changed from {{ e.before or 'unknown' }} to {{ e.after or 'unknown' }}{% elif e.change == 'description_changed' %}Application description changed{% else %}Newly listed · Filed {{ e.filed|date }} · {{ e.status or 'Status unknown' }}{% endif %}</p>
+  </article>
+  {% else %}<p>No flagged changes in the current window.</p>{% endfor %}
+</section>
+<aside>
+  <h2>Proposals to watch</h2>
+  <p>These sites have rental demolition proposals in City documents. A rental decision remains unconfirmed.</p>
+  {% for c in proposals %}<p><a href="{{ c.url }}">{{ c.site }}</a><br>{{ c.existing }} rentals · {{ c.date|date }}</p>{% endfor %}
+  <h2>Leads to check</h2>
+  {% for c in leads %}<p><a href="{{ c.url }}">{{ c.site }}</a><br>{{ c.proposal.finding }}</p>{% endfor %}
+  <h2>How this updates</h2>
+  <p>Scheduled releases read City notices, planning records, approval figures and permit folders. Changes to decision details suspend earlier comparisons. Document readings require a separate review.</p>
+  <p>Document edition · {{ reviewed|date }} · <a href="/public/status.json">Check every feed</a></p>
+  {{ note() }}
+</aside>
+</div>
+{% endblock %}

@@ -132,6 +132,7 @@
 <article class="card" id="{{ approval.anchor }}">
   <h3><a href="#{{ approval.anchor }}">{{ approval.rental_address or 'Rental address unavailable' }}</a></h3>
   <p class="small">{{ approval.approval_type }} · {{ approval.approval_date|date }} · Ward {{ approval.ward or 'unknown' }} · {{ approval.rh_file_number }}</p>
+  {% if briefs and approval.counted and approval.rh_file_number in file_urls %}<a href="{{ file_urls[approval.rh_file_number] }}">Read conditions and follow-up ↗</a>{% endif %}
   {% if approval.ibms_address != approval.rental_address %}<p class="small">City project address — {{ approval.ibms_address }}</p>{% endif %}
   {% if not approval.counted %}<p class="small">Excluded from totals above. Earlier decision or other application type.</p>{% endif %}
   {% if approval.approval_type and approval.approval_type.lower().startswith('demolition') %}

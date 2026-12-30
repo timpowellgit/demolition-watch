@@ -25,7 +25,7 @@
   <p class="small">Toronto time. Check the City notice for affected addresses and changes. A hearing does not establish approval.</p>
 </section>
 <p id="search-status" class="results-status" role="status">Enter an address or application number.</p>
-<ul id="search-results" class="record-list search-results" hidden></ul>
+<ul id="search-results" {% if briefs %}data-profiles="true"{% endif %} class="record-list search-results" hidden></ul>
 <noscript>Search needs JavaScript. You can browse recently flagged addresses on the homepage.</noscript>
 {% elif query %}
 <p class="results-status">{{ results|length }} matching address{% if results|length != 1 %}es{% endif %}.{% if results|length == 40 %} Showing the first 40.{% endif %}</p>
@@ -50,10 +50,10 @@
 <p>Try a street name or an application number. A missing address does not establish that the property is unaffected.</p>
 {% endif %}
 {% else %}
-<p class="small">Searches match City addresses and application numbers. Try a street name if an exact address is missing.</p>
+<p class="small">Searches match City addresses, organizations and application numbers. Try a street name if an exact address is missing.</p>
 {% endif %}
 {% endblock %}
 
 {% block body_extra %}
-{% if static_release %}<script src="/static/search.js?v=atlas1"></script>{% endif %}
+{% if static_release %}<script src="/static/search.js?v=files1"></script>{% endif %}
 {% endblock %}

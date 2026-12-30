@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_brief.html" import filter, report, note %}
+{% block title %}What happened after approval? · Demolition Watch{% endblock %}
+{% block content %}
+<header class="case-head">
+  <p class="eyebrow">Toronto / After approval</p>
+  <h1>Did tenants get home?</h1>
+  <p class="lede">Of {{ briefs.approvals }} approved files, {{ briefs.delivered }} have reports identifying completed replacement homes. {{ briefs.returned }} have accounts of tenants moving back. The groups overlap.</p>
+  <p>Reports can cover a single phase or only some households. There is no citywide return rate here. Unknown means we haven’t found evidence either way.</p>
+</header>
+{% call filter() %}
+<option value="evidence">Reports of delivery or return</option>
+<option value="returned">Tenant return accounts</option>
+<option value="built">Identified replacement homes</option>
+<option value="permits">Building or demolition permit matches</option>
+<option value="missing">No return evidence found</option>
+<option value="all">All approvals since 2017</option>
+{% endcall %}
+<div id="file-list">
+{% for c in approvals|sort(attribute='date', reverse=true) %}
+<article class="outcome" data-id="{{ c.id }}" data-groups="all {% if c.returns %}returned evidence{% else %}missing{% endif %} {% if c.built %}built evidence{% endif %} {% if c.permits %}permits{% endif %}" data-query="{{ c.addresses|join(' | ') }} | {{ c.rh }} | {% for r in c.companies %}{{ r.label }} | {% endfor %}{% if c.reading %}{% for r in c.reading.companies %}{{ r.name }} | {% endfor %}{% endif %}">
+  <div>
+    <p class="eyebrow">{{ c.date|date }} · {{ c.rh }}</p>
+    <h3><a href="{{ c.url }}#follow">{{ c.site }} ↗</a></h3>
+    <p>{{ c.existing if c.existing is not none else 'Unknown' }} rentals approved for removal · {{ c.replacements if c.replacements is not none else 'Unknown' }} required replacements</p>
+    {% if c.record.demolition_permit_issued %}<p>Rental permit {{ c.record.demolition_permit_issued|date }}</p>{% endif %}
+    {% if c.permits %}<a href="{{ c.url }}#follow">{{ c.permits|length }} permit records at matching addresses</a>{% endif %}
+  </div>
+  <div>
+    {% for item in c.delivery if item.delivered is defined or item.stage == 'Reported returns' %}{{ report(item) }}{% endfor %}
+    {% if not c.built %}<p>Replacement delivery unknown</p>{% endif %}
+    {% if not c.returns %}<p>Tenant returns unknown</p>{% endif %}
+  </div>
+</article>
+{% endfor %}
+</div>
+<p>Permit searches use the exact street number and address from the approval year onward. A permit can be unrelated or cancelled. A building’s completion alone tells us little about who moved in.</p>
+{% for label,s in references.items() %}<p class="qualification">{{ label }} · {% if s.unavailable %}Feed unavailable this refresh{% else %}<a href="{{ s.url }}">checked {{ s.checked|date }}</a>{% endif %}</p>{% endfor %}
+{{ note() }}
+{% endblock %}
+{% block body_extra %}<script src="/static/files.js"></script>{% endblock %}

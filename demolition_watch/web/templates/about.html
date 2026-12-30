@@ -13,6 +13,18 @@
   publish applications but no rental registry, so their entries are mostly Level 1 and must be
   read that way. The approved-demolition figures on the Data page are Toronto only.</p>
 
+{% if briefs %}
+<h2 id="files">What’s in a Toronto file?</h2>
+<p>The <a href="/buildings">building directory</a> combines City records with an independently assembled set of document readings. The original 76 entries are a reference snapshot of the public <a href="{{ history_url }}">No Demovictions map</a>. We have no access to their internal checks. Neither the map nor our additions establish a total for Toronto.</p>
+<ul>
+  <li>We link decisions by rental application number, keep wider sites separate and place dots only at unambiguous municipal address points. Street ranges can include unaffected properties. A decision can cover multiple homes, addresses and phases.</li>
+  <li>Summaries are AI-assisted readings of public documents. They have not all received human review. Source links, pages and dates let you check the wording. Indexed excerpts and company statements are leads. Names refer to the documented role at the time, which can change.</li>
+  <li>The <a href="/compare">comparison</a> excludes unresolved address, amendment or figure conflicts. We show Council terms separately from staff proposals. A requirement or a suggested amount does not prove it was paid. Check any signed agreement.</li>
+  <li>The <a href="/outcomes">follow-up</a> distinguishes a permit, completed replacement homes and accounts of tenant returns. Reports can describe earlier phases or a subset of tenants. We have no complete list of eligible households.</li>
+  <li>The scheduled build checks planning data, the rental approval register, City notices and building permits. A changed register entry suspends earlier comparisons. Documents and market benchmarks are dated readings and require a separate review. The date at the top of the page refers to the core City feeds.</li>
+</ul>
+<p><a href="/public/cases.json">Download files with citations</a> · <a href="/public/updates.json">Recent applications and meetings</a> · <a href="/public/status.json">Source dates and version checks</a></p>
+{% endif %}
 <h2 id="method">How detection works</h2>
 <p>The daily refresh downloads six public datasets: the City's live application feed, the
   historical development applications file, the apartment building registry, building permits, the
