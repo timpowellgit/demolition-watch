@@ -47,6 +47,7 @@ class BriefsTest(unittest.TestCase):
         snapshot = edition(files={number: checked})
         briefs.scope_decisions(snapshot, [row])
         self.assertEqual(row["addresses"], ["104 WEST ST"])
+        self.assertEqual(briefs.rental_label(row), "104 West St")
         self.assertIn("100 WEST ST", row["project_addresses"])
         property_row = dict(municipality="toronto", approved=True, applications=[dict(level=2)])
         detail = dict(approvals=[row], level=3)

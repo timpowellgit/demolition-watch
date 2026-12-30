@@ -10,7 +10,7 @@
   <h1>{{ case.site }}</h1>
   <p>{% if case.rh %}{{ case.rh }} · {% endif %}{% if case.date %}{{ 'Decision' if d else 'Record' }} {{ case.date|date }}{% endif %}</p>
   {% if d and d.check %}
-  <p class="case-link"><strong>Check the address.</strong> The heading follows the register. {% if case.addresses %}Rental addresses matched here · {{ case.addresses|join(', ') }}.{% else %}The precise rental addresses still need review.{% endif %}</p>
+  <p class="case-link"><strong>Check the address.</strong> The register lists {{ d.rental_address }}. {% if case.addresses %}Rental addresses matched here · {{ case.addresses|join(', ') }}.{% else %}The precise rental addresses still need review.{% endif %}</p>
   {% endif %}
   {% if d or case.category == 'proposal' %}
   <div class="twins">
@@ -94,7 +94,7 @@
   {% if d %}<h2>Who is involved?</h2>
   <p>Roles apply to the date and scope of each source. An applicant may represent someone else.</p>
   {% if r.held %}<p>File details need reconciliation. Verify any organization against the linked document.</p>{% endif %}
-  {% for item in r.companies %}<p><a href="/buildings?group=all&amp;q={{ item.name|urlencode }}">{{ item.name }}</a> · {{ item.role }}<br>{{ source(item,'Source') }}</p>{% endfor %}
+  {% for item in r.companies %}<p><a href="/buildings?group=all&amp;org=1&amp;q={{ item.name|urlencode }}">{{ item.name }}</a> · {{ item.role }}<br>{{ source(item,'Source') }}</p>{% endfor %}
   {% for item in case.companies %}{{ report(item) }}{% endfor %}
   {% if not r.companies and not case.companies %}<p>No organization verified here.</p>{% endif %}{% endif %}
   {{ note() }}

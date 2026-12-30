@@ -137,6 +137,17 @@ def scope_decisions(edition: dict, records: list[dict]) -> None:
             row["addresses"] = list(allowed)
 
 
+def rental_label(row: dict) -> str:
+    """A City's project label can include properties retained by the decision."""
+    label = row.get("rental_address") or row.get("ibms_address") or row["rh_file_number"]
+    limits = (row.get("check") or {}).get("allowed")
+    if limits is None:
+        return label
+    if not limits:
+        return f"{label} · rental addresses under review"
+    return ", ".join(address.title() for address in limits)
+
+
 def scope_property(row: dict, detail: dict, related: list[dict]) -> None:
     """Give the property page and the original planning map the same exact joins."""
     if row.get("municipality") != "toronto":
@@ -209,7 +220,7 @@ def assemble(edition: dict, records: list[dict], context: dict, meetings: list[d
             reading = None
         date = str(row["approval_date"] or "")
         approved[number] = add(
-            number, "approval", row["rental_address"] or row["ibms_address"],
+            number, "approval", rental_label(row),
             reading["addresses"] if reading else [], row["rh_file_number"], date,
             existing=row["units_demolished"], replacements=row["units_replaced"],
             record=row, reading=reading, changed=changed, citations=document_links(row),
@@ -313,7 +324,7 @@ def publish(conn, edition: dict, records: list[dict], rows: list[dict], context:
                   revised=sum(c["changed"] for c in approvals))
     status["briefs"] = dict(counts, edition=EDITION, sha256=SHA256,
                             permit_sources=result["sources"], reviewed=edition["register"]["retrieved"])
-    env.globals.update(scoped_files={c["rh"]: c["record"] for c in approvals}, briefs=counts, terms=TERMS, market=edition["market"], register_url=REGISTER,
+    env.globals.update(rental_label=rental_label, scoped_files={c["rh"]: c["record"] for c in approvals}, briefs=counts, terms=TERMS, market=edition["market"], register_url=REGISTER,
                        history_url=HISTORY, references=result["sources"], reviewed=edition["register"]["retrieved"],
                        file_urls={c["rh"]: c["url"] for c in approvals}, proposals=proposals, leads=leads)
     by_address = defaultdict(list)

@@ -18,7 +18,7 @@
 {% endcall %}
 <div id="file-list">
 {% for c in approvals|sort(attribute='date', reverse=true) %}
-<article class="outcome" data-id="{{ c.id }}" data-groups="all {% if c.returns %}returned evidence{% else %}missing{% endif %} {% if c.built %}built evidence{% endif %} {% if c.permits %}permits{% endif %}" data-query="{{ c.addresses|join(' | ') }} | {{ c.rh }} | {% for r in c.companies %}{{ r.label }} | {% endfor %}{% if c.reading %}{% for r in c.reading.companies %}{{ r.name }} | {% endfor %}{% endif %}">
+<article class="outcome" data-id="{{ c.id }}" {% if c.category == 'approval' %}data-addresses="{{ c.addresses|join('|') }}"{% endif %} data-groups="all {% if c.returns %}returned evidence{% else %}missing{% endif %} {% if c.built %}built evidence{% endif %} {% if c.permits %}permits{% endif %}" data-query="{{ c.addresses|join(' | ') }} | {{ c.rh }} | {% for r in c.companies %}{{ r.label }} | {% endfor %}{% if c.reading %}{% for r in c.reading.companies %}{{ r.name }} | {% endfor %}{% endif %}">
   <div>
     <p class="eyebrow">{{ c.date|date }} · {{ c.rh }}</p>
     <h3><a href="{{ c.url }}#follow">{{ c.site }} ↗</a></h3>
@@ -38,4 +38,4 @@
 {% for label,s in references.items() %}<p class="qualification">{{ label }} · {% if s.unavailable %}Feed unavailable this refresh{% else %}<a href="{{ s.url }}">checked {{ s.checked|date }}</a>{% endif %}</p>{% endfor %}
 {{ note() }}
 {% endblock %}
-{% block body_extra %}<script src="/static/files.js"></script>{% endblock %}
+{% block body_extra %}<script src="/static/files.js?v=scope3"></script>{% endblock %}

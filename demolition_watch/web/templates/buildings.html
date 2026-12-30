@@ -24,7 +24,7 @@
 <p class="qualification">Only unambiguous City address points appear on this map. Each row below is a record, so a site can appear more than once. <a href="/map">Explore all planning applications and automatic flags ↗</a></p>
 <div id="file-list">
 {% for c in cases|sort(attribute='date', reverse=true)|sort(attribute='archive') %}
-<a class="file-row" href="{{ c.url }}" data-id="{{ c.id }}"
+<a class="file-row" href="{{ c.url }}" data-id="{{ c.id }}" {% if c.category == 'approval' %}data-addresses="{{ c.addresses|join('|') }}"{% endif %}
    data-groups="all {{ c.category }} {% if c.recent %}recent{% endif %} {% if c.show_hearing %}hearing{% endif %}"
    data-query="{{ c.addresses|join(' | ') }} | {{ c.rh or '' }} | {{ c.proposal.planning if c.proposal }} | {% for r in c.companies %}{{ r.label }} | {% endfor %}{% if c.reading %}{% for r in c.reading.companies %}{{ r.name }} | {% endfor %}{% endif %}">
   <div><h3>{{ c.site }}</h3><small>{{ c.rh or '' }}{% if c.history %} · Original entry {{ c.history.pin }}{% endif %}{% if not c.mapped %} · No exact point{% endif %}</small></div>
@@ -38,4 +38,4 @@
 {{ note() }}
 {% endblock %}
 {% block head_extra %}<link rel="stylesheet" href="/static/vendor/maplibre-gl.css">{% endblock %}
-{% block body_extra %}<script src="/static/files.js"></script><script src="/static/vendor/maplibre-gl.js"></script><script src="/static/map.js?v=files1"></script>{% endblock %}
+{% block body_extra %}<script src="/static/files.js?v=scope3"></script><script src="/static/vendor/maplibre-gl.js"></script><script src="/static/map.js?v=files1"></script>{% endblock %}

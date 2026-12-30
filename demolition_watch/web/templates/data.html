@@ -130,7 +130,7 @@
   A missing date means the register has no usable date here. Counts cover the full decision.</p>
 {% for approval in dashboard.records %}
 <article class="card" id="{{ approval.anchor }}">
-  <h3><a href="#{{ approval.anchor }}">{{ approval.rental_address or 'Rental address unavailable' }}</a></h3>
+  <h3><a href="#{{ approval.anchor }}">{% if briefs and approval.counted and approval.rh_file_number in scoped_files %}{{ rental_label(scoped_files[approval.rh_file_number]) }}{% else %}{{ approval.rental_address or 'Rental address unavailable' }}{% endif %}</a></h3>
   <p class="small">{{ approval.approval_type }} · {{ approval.approval_date|date }} · Ward {{ approval.ward or 'unknown' }} · {{ approval.rh_file_number }}</p>
   {% if briefs and approval.counted and approval.rh_file_number in file_urls %}<a href="{{ file_urls[approval.rh_file_number] }}">Read conditions and follow-up ↗</a>{% endif %}
   {% if approval.ibms_address != approval.rental_address %}<p class="small">City project address — {{ approval.ibms_address }}</p>{% endif %}
