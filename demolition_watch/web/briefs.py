@@ -117,6 +117,36 @@ def document_links(record: dict) -> list[dict]:
         if (record.get(field) or "").startswith(("http://", "https://"))]
 
 
+def scope_decisions(edition: dict, records: list[dict]) -> None:
+    """Keep register wording as evidence but never infer removal at a site alias."""
+    for row in records:
+        number = key(row["rh_file_number"])
+        file = edition["files"].get(number)
+        if not row["counted"]:
+            continue
+        if file and file["signature"] == version(row):
+            allowed = file["addresses"]
+            conflict = file["held"]
+        else:
+            # Unreviewed or changed decisions are still searchable as files.
+            allowed = []
+            conflict = False
+        if set(allowed) != set(row["addresses"]) or conflict:
+            row["check"] = dict(allowed=allowed, conflict=conflict)
+            row["project_addresses"] = sorted(set(row["project_addresses"]) | set(row["addresses"]))
+            row["addresses"] = list(allowed)
+
+
+def scope_property(row: dict, detail: dict, related: list[dict]) -> None:
+    """Give the property page and the original planning map the same exact joins."""
+    if row.get("municipality") != "toronto":
+        return
+    detail["approvals"] = [item["record"] for item in related if item["category"] == "approval"]
+    row["approved"] = bool(detail["approvals"])
+    row["level"] = detail["level"] = (3 if row["approved"] else
+        max((a["level"] for a in row["applications"]), default=0))
+
+
 def hearing_aliases(edition: dict, meetings: list[dict]) -> None:
     """Add searchable street numbers only for the exact notice and rental file.
 
@@ -189,10 +219,12 @@ def assemble(edition: dict, records: list[dict], context: dict, meetings: list[d
         linked = approved.get(number) if item["scope"] == "decision" else None
         if linked:
             linked.setdefault("pins", []).append(item["pin"])
+        partial = bool(linked and set(item["addresses"]) - set(linked["addresses"]))
         # Site-wide and partial matches remain separate, even with the same RH number.
         entry = add("map-" + item["pin"], "history", item["site"], item["addresses"],
                     item["rh"], item["decision_date"], history=item, archive=True,
-                    status="Site match only" if item["scope"] == "Site only" else item["stage"],
+                    status=("Site match only" if item["scope"] == "Site only" else
+                            "Wider site · check rental addresses" if partial else item["stage"]),
                     linked=linked["url"] if linked else None, citations=item["citations"])
         history.append(entry)
     for item in edition["proposals"] + edition.get("leads", []):
@@ -281,7 +313,7 @@ def publish(conn, edition: dict, records: list[dict], rows: list[dict], context:
                   revised=sum(c["changed"] for c in approvals))
     status["briefs"] = dict(counts, edition=EDITION, sha256=SHA256,
                             permit_sources=result["sources"], reviewed=edition["register"]["retrieved"])
-    env.globals.update(briefs=counts, terms=TERMS, market=edition["market"], register_url=REGISTER,
+    env.globals.update(scoped_files={c["rh"]: c["record"] for c in approvals}, briefs=counts, terms=TERMS, market=edition["market"], register_url=REGISTER,
                        history_url=HISTORY, references=result["sources"], reviewed=edition["register"]["retrieved"],
                        file_urls={c["rh"]: c["url"] for c in approvals}, proposals=proposals, leads=leads)
     by_address = defaultdict(list)
@@ -295,6 +327,8 @@ def publish(conn, edition: dict, records: list[dict], rows: list[dict], context:
         orgs = [c["label"] for c in case["companies"]]
         orgs.extend(r["name"] for r in (case.get("reading") or {}).get("companies", []))
         index.append(dict(display_address=case["site"], aliases=case["addresses"], url=case["url"],
+                          restricted=bool((case.get("record") or {}).get("check")),
+                          scope_note=(case.get("history") or {}).get("finding"),
                           file=case["rh"] or "", plan=case.get("proposal", {}).get("planning", ""),
                           companies=sorted(set(orgs)), status=case["status"], category=case["category"],
                           date=case["date"]))

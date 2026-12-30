@@ -199,13 +199,14 @@ def export_site(
         for record in records:
             record["project_addresses"] = sorted(register.explicit_addresses(record["ibms_address"]))
             record["addresses"] = sorted(register.explicit_addresses(record["rental_address"]))
-        write("public/decisions.json", _json(records))
         profiles, pages = {}, []
         if os.getenv("DW_BRIEFS") == "1":
             edition = briefs.load(required=True)
+            briefs.scope_decisions(edition, records)
             briefs.hearing_aliases(edition, upcoming)
             profiles, pages = briefs.publish(conn, edition, records, rows, context, upcoming, today,
                                               env, render, write, status)
+        write("public/decisions.json", _json(records))
         render("data.html", "data.html", dashboard=dashboard)
         render("index.html", "index.html", stats=queries.overview(conn),
                candidates=queries.recent_candidates(conn), meetings=upcoming)
@@ -246,6 +247,8 @@ def export_site(
                             if len(addresses) == 1 and row.get("municipality") == "toronto" else [])
                 related = (profiles.get(next(iter(addresses)), [])
                            if len(addresses) == 1 and row.get("municipality") == "toronto" else [])
+                if profiles:
+                    briefs.scope_property(row, details[row["id"]], related)
                 render(row["url"].lstrip("/") + ".html", "property.html", detail=details[row['id']], hearings=hearings, related=related,
                        canonical_url=config.SITE_URL + row["url"], subscribed=None)
                 sitemap.append(f"<url><loc>{html.escape(config.SITE_URL + row['url'])}</loc></url>")

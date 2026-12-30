@@ -31,7 +31,7 @@
       row.addresses.some(addressMatch) || addressMatch(row.rental_address) ||
       row.project_addresses.some(addressMatch) || addressMatch(row.ibms_address))
       .map(row => ({ display_address: row.rental_address || row.rh_file_number, decision: row,
-        projectOnly: !fileMatch(row.rh_file_number) && !row.addresses.some(addressMatch) && !addressMatch(row.rental_address),
+        projectOnly: !fileMatch(row.rh_file_number) && !row.addresses.some(addressMatch) && (Array.isArray(row.check?.allowed) || !addressMatch(row.rental_address)),
         applications: [], url: "/data#" + row.anchor, level: 3 }));
     return [...records, ...properties];
   }

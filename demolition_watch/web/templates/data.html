@@ -139,7 +139,9 @@
   <p>Approved for demolition <strong>{{ approval.units_demolished|number }}</strong> ({{ approval.units_demolished_affordable|number }} affordable band) ·
     Replacement commitment <strong>{{ approval.units_replaced|number }}</strong> ({{ approval.units_replaced_affordable|number }} affordable band)</p>
   {% endif %}
-  {% include "_permit.html" %}
+  {% if briefs and approval.counted and approval.rh_file_number in scoped_files %}
+  {% with approval=scoped_files[approval.rh_file_number] %}{% include "_permit.html" %}{% endwith %}
+  {% else %}{% include "_permit.html" %}{% endif %}
 </article>
 {% endfor %}
 {% endblock %}

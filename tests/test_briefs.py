@@ -39,6 +39,27 @@ def assemble(index, rows=None, meetings=None, properties=None):
 
 
 class BriefsTest(unittest.TestCase):
+    def test_wider_site_is_not_a_demolition_approval(self):
+        row = record(address="100, 102 and 104 West Street")
+        row.update(addresses=["100 WEST ST", "102 WEST ST", "104 WEST ST"], project_addresses=[])
+        number = briefs.key(row["rh_file_number"])
+        checked = {"signature": briefs.version(row), "addresses": ["104 WEST ST"], "held": False}
+        snapshot = edition(files={number: checked})
+        briefs.scope_decisions(snapshot, [row])
+        self.assertEqual(row["addresses"], ["104 WEST ST"])
+        self.assertIn("100 WEST ST", row["project_addresses"])
+        property_row = dict(municipality="toronto", approved=True, applications=[dict(level=2)])
+        detail = dict(approvals=[row], level=3)
+        briefs.scope_property(property_row, detail, [dict(category="history")])
+        self.assertEqual(detail, dict(approvals=[], level=2))
+        self.assertFalse(property_row["approved"])
+        briefs.scope_property(property_row, detail, [dict(category="approval", record=row)])
+        self.assertTrue(property_row["approved"])
+        self.assertEqual(detail["level"], 3)
+        row["units_demolished"] += 1
+        briefs.scope_decisions(snapshot, [row])
+        self.assertEqual(row["addresses"], [])
+
     def test_hearing_intermediate_numbers_require_same_file_and_notice(self):
         url = "https://secure.toronto.ca/nm/api/individual/notice/12.do"
         snapshot = edition(history=[dict(scope="notice", rh="25 111111 STE 11 RH", finding="110 retained.",

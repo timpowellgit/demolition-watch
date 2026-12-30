@@ -18,7 +18,7 @@
     {% if detail.archived %}<strong>Historical record · All linked planning files are closed, inactive, withdrawn, refused or dismissed.</strong>{% endif %}
   </p>
 </header>
-{% for item in related %}<p class="case-link"><a href="{{ item.url }}">{{ item.site }} · {{ item.status }} ↗</a> · Address match, check exact scope</p>{% endfor %}
+{% for item in related %}<p class="case-link"><a href="{{ item.url }}">{{ item.site }} · {{ item.status }} ↗</a>{% if item.history %} · {{ item.history.finding }}{% else %} · Address match, check exact scope{% endif %}</p>{% endfor %}
 
 <div class="notice">
   <p><strong>This is not a notice to leave.</strong> A development application is a request to
@@ -91,7 +91,7 @@
     {% for approval in detail.approvals %}
     <article class="card">
       <h3>Council approval {{ approval.approval_date|date }}</h3>
-      <p>Rental addresses listed by the City — {{ approval.rental_address }}.
+      <p>{% if approval.check and approval.check.allowed %}Rental addresses matched to this decision · {{ approval.check.allowed|join(', ') }}.{% else %}Rental addresses listed by the City — {{ approval.rental_address }}.{% endif %}
         Figures cover the whole file. A permit date does not establish that work has started.</p>
       <p class="small">Approval is not the same as a completed demolition. Replacement units are
         commitments at approval; delivery is not tracked here.</p>

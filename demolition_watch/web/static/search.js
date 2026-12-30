@@ -32,7 +32,7 @@
         if (!profiles.ok) throw new Error();
         const { hearingMatch, normalize } = window.DW_PUBLIC;
         const matches = (await profiles.json()).filter(r =>
-          hearingMatch(query, [...r.aliases, r.display_address], [r.file, r.plan].join(",")) ||
+          hearingMatch(query, r.restricted ? r.aliases : [...r.aliases, r.display_address], [r.file, r.plan].join(",")) ||
           (!/^\d/.test(query.trim()) && r.companies.some(name => normalize(name).includes(normalize(query)))));
         matches.sort((a, b) => Number(a.category === "history") - Number(b.category === "history"));
         results.unshift(...matches.map(r => ({...r, profile: true, applications: []})));
@@ -54,7 +54,7 @@
       const info = document.createElement("p");
       info.className = "record-meta";
       const count = row.applications.length;
-      info.textContent = row.profile ? [row.status, row.file, row.date].filter(Boolean).join(" · ") : row.decision
+      info.textContent = row.profile ? [row.status, row.file, row.date, row.scope_note].filter(Boolean).join(" · ") : row.decision
         ? [row.decision.check?.allowed ? "Address scope disputed. Check the decision before linking this building." : "",
            row.decision.check?.conflict ? "Source discrepancy. Check the source." : "",
            row.projectOnly ? "Project address match only. Check the rental addresses above." : "",
@@ -66,10 +66,10 @@
         if (statuses.length) info.textContent += " · " + statuses.join(", ");
       }
       const evidence = document.createElement("span");
-      evidence.className = row.profile ? "badge" : `badge l${row.level}`;
+      evidence.className = row.profile || row.projectOnly ? "badge" : `badge l${row.level}`;
       const archived = count && row.applications.every(app =>
         ["Closed", "Inactive", "Withdrawn", "Refused", "Appeal Dismissed"].includes(app.status));
-      evidence.textContent = row.profile ? "Building file" : row.decision ? "Council decision" :
+      evidence.textContent = row.profile ? "Building file" : row.projectOnly ? "Wider site only" : row.decision ? "Council decision" :
         (archived && row.level < 3 ? "Historical · " : "") + labels[row.level];
       details.append(link, info);
       item.append(details, evidence);

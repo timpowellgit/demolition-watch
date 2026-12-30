@@ -9,6 +9,9 @@
   <p class="eyebrow"><a href="/buildings">Toronto files</a> / {{ case.status }}</p>
   <h1>{{ case.site }}</h1>
   <p>{% if case.rh %}{{ case.rh }} · {% endif %}{% if case.date %}{{ 'Decision' if d else 'Record' }} {{ case.date|date }}{% endif %}</p>
+  {% if d and d.check %}
+  <p class="case-link"><strong>Check the address.</strong> The heading follows the register. {% if case.addresses %}Rental addresses matched here · {{ case.addresses|join(', ') }}.{% else %}The precise rental addresses still need review.{% endif %}</p>
+  {% endif %}
   {% if d or case.category == 'proposal' %}
   <div class="twins">
     <p><strong>{{ count(case.existing) }}</strong> rentals {{ 'approved' if d else 'proposed' }} for removal</p>

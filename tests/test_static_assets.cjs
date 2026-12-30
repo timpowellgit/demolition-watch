@@ -46,3 +46,8 @@ const block = ["100-110 West Street", "100 West Street", "104 West Street", "110
 assert.equal(hearingMatch("100 – 110 West St", block, ""), true);
 assert.equal(hearingMatch("104 West St", block, ""), true);
 assert.equal(hearingMatch("106 West St", block, ""), false);
+
+const scoped = {rh_file_number: "22001002STE11RH", rental_address: "100, 102 and 104 West Street",
+  addresses: ["104 WEST ST"], project_addresses: ["100 WEST ST", "102 WEST ST"], check: {allowed: ["104 WEST ST"]}};
+assert.equal(search([], "100 West St", [scoped])[0].projectOnly, true);
+assert.equal(search([], "104 West St", [scoped])[0].projectOnly, false);
