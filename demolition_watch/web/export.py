@@ -203,6 +203,7 @@ def export_site(
         profiles, pages = {}, []
         if os.getenv("DW_BRIEFS") == "1":
             edition = briefs.load(required=True)
+            briefs.hearing_aliases(edition, upcoming)
             profiles, pages = briefs.publish(conn, edition, records, rows, context, upcoming, today,
                                               env, render, write, status)
         render("data.html", "data.html", dashboard=dashboard)
@@ -213,6 +214,7 @@ def export_site(
         hearing_by_address = {}
         for item in upcoming:
             addresses = {key for label in item.get("addresses", []) for key in register.explicit_addresses(label)}
+            addresses.update(item.get("reviewed_addresses", []))
             for key in addresses:
                 hearing_by_address.setdefault(key, []).append(item)
         render("meetings.html", "meetings.html", meetings=upcoming, today=today,

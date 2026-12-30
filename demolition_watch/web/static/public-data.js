@@ -4,7 +4,7 @@
   const words = { STREET: "ST", AVENUE: "AVE", BOULEVARD: "BLVD", DRIVE: "DR", ROAD: "RD",
     COURT: "CRT", CRESCENT: "CRES", PLACE: "PL", TRAIL: "TRL", SQUARE: "SQ", WEST: "W", EAST: "E", NORTH: "N", SOUTH: "S" };
   function normalize(value) {
-    return (value || "").toUpperCase().replace(/(\d)\s*(?:1\/2|½)(?=\s|$)/g, "$1½").replace(/[.,]/g, " ").trim().split(/\s+/)
+    return (value || "").toUpperCase().replace(/(\d)\s*[-–—]\s*(?=\d)/g, "$1-").replace(/(\d)\s*(?:1\/2|½)(?=\s|$)/g, "$1½").replace(/[.,]/g, " ").trim().split(/\s+/)
       .map(word => Object.hasOwn(words, word) ? words[word] : word).join(" ");
   }
   function matchers(query) {

@@ -39,6 +39,21 @@ def assemble(index, rows=None, meetings=None, properties=None):
 
 
 class BriefsTest(unittest.TestCase):
+    def test_hearing_intermediate_numbers_require_same_file_and_notice(self):
+        url = "https://secure.toronto.ca/nm/api/individual/notice/12.do"
+        snapshot = edition(history=[dict(scope="notice", rh="25 111111 STE 11 RH", finding="110 retained.",
+                                        addresses=["100 WEST ST", "104 WEST ST", "110 WEST ST"],
+                                        citations=[dict(url=url)])])
+        original = dict(kind="Rental demolition public meeting", files=["25111111STE11RH"],
+                        url=url, addresses=["100 West Street", "110 West Street"])
+        meetings = [original, dict(original, url=url + "?changed"), dict(original, files=["other"])]
+        briefs.hearing_aliases(snapshot, meetings)
+        self.assertEqual(original["reviewed_addresses"], ["100 WEST ST", "104 WEST ST", "110 WEST ST"])
+        self.assertEqual(original["scope_notes"], ["110 retained."])
+        self.assertEqual(len(original["addresses"]), 2)
+        for meeting in meetings[1:]:
+            self.assertNotIn("reviewed_addresses", meeting)
+
     def test_hold_and_drift_prevent_disputed_terms_from_being_joined(self):
         row = record()
         number = briefs.key(row["rh_file_number"])

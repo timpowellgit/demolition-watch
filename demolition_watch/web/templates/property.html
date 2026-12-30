@@ -29,6 +29,7 @@
 {% for meeting in hearings %}
 <article class="card">
   <h2>Public meeting for this site</h2>
+  {% for note in meeting.scope_notes %}<p><strong>{{ note }}</strong></p>{% endfor %}
   <p>{{ meeting.date }} · {{ meeting.time }} Toronto time · {{ meeting.file }}</p>
   {% if meeting.amendment %}<p>Changes to an existing approval are proposed.</p>{% endif %}
   {% if meeting.deadline %}<p data-deadline="{{ meeting.deadline }}">Register to speak by <strong>{{ meeting.deadline|replace('T', ' at ') }}</strong> Toronto time.</p>{% endif %}

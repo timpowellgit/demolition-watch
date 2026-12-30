@@ -41,3 +41,8 @@ assert.equal(hearingMatch("22148358STE12RH", [], "22 148358 STE 12 RH"), true);
 assert.equal(hearingMatch(" ", places, ""), false);
 assert.equal(localMinute(new Date('2026-12-31T17:00:00Z')), "2026-12-31T12:00");
 assert.equal(localMinute(new Date('2026-07-01T04:05:00Z')), "2026-07-01T00:05");
+
+const block = ["100-110 West Street", "100 West Street", "104 West Street", "110 West Street"];
+assert.equal(hearingMatch("100 – 110 West St", block, ""), true);
+assert.equal(hearingMatch("104 West St", block, ""), true);
+assert.equal(hearingMatch("106 West St", block, ""), false);

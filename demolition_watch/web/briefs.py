@@ -117,6 +117,31 @@ def document_links(record: dict) -> list[dict]:
         if (record.get(field) or "").startswith(("http://", "https://"))]
 
 
+def hearing_aliases(edition: dict, meetings: list[dict]) -> None:
+    """Add searchable street numbers only for the exact notice and rental file.
+
+    Preserve the Clerk's original address list. Never fill in intermediate
+    numbers by expanding a street range or carrying forward a different notice.
+    """
+    addresses, scope = {}, {}
+    for row in edition["history"]:
+        if row["scope"] == "notice" and row.get("rh"):
+            for ref in row["citations"]:
+                match = (key(row["rh"]), ref["url"])
+                addresses.setdefault(match, set()).update(row["addresses"])
+                if row.get("finding"):
+                    scope.setdefault(match, set()).add(row["finding"])
+    for meeting in meetings:
+        if meeting["kind"] != "Rental demolition public meeting":
+            continue
+        matches = {address for number in meeting.get("files", [])
+                   for address in addresses.get((key(number), meeting["url"]), ())}
+        if matches:
+            meeting["reviewed_addresses"] = sorted(matches)
+            meeting["scope_notes"] = sorted({note for number in meeting["files"]
+                                             for note in scope.get((key(number), meeting["url"]), ())})
+
+
 def assemble(edition: dict, records: list[dict], context: dict, meetings: list[dict],
              properties: list[dict], today) -> dict:
     """Join by exact file and version. Never join reviews by a neighbouring address."""
